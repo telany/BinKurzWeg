@@ -51,7 +51,7 @@ const gameAudio = {
 // Local file previews cannot reliably route media through Web Audio.
 const soundSlider = document.querySelector('#sound');
 function effect(name) {
-  const clip = new Audio('game/' + name + '.mp3');
+  const clip = new Audio(gameAsset('game/' + name + '.mp3'));
   if (location.protocol === 'file:') {
     const sync = () => { clip.volume = soundSlider.valueAsNumber / 100; };
     soundSlider.addEventListener('input', sync);

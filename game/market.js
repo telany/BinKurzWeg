@@ -3,8 +3,8 @@ const canvas = market.querySelector('canvas');
 const ctx = canvas.getContext('2d');
 const backdrop = new Image();
 const cast = new Image();
-backdrop.src = 'game/market.png';
-cast.src = 'game/cast.png';
+backdrop.src = gameAsset('game/market.png');
+cast.src = gameAsset('game/cast.png');
 const keys = new Set();
 const player = { x: 736, y: 792, face: 1 };
 const mayor = { x: 856, y: 790, speed: 0 };
@@ -68,7 +68,6 @@ function punch() {
   const target = [mayor, ...flowers, ...props].filter(obj => distance(obj) < 90)
     .sort((a,b) => distance(a) - distance(b))[0];
   if (!target) return;
-  gameAudio.hit();
   flash = { x: player.x + player.face * 76, y: player.y - 47, until: now + 135 };
   target.hit = now;
   if (target === mayor) {
@@ -77,6 +76,11 @@ function punch() {
   }
   const text = target.text || (target === mayor ? 'Amtsbeleidigung!' : target.tilt < 0 ? 'Ich blüh gleich auf!' : 'Er liebt mich nicht.');
   speech = { text, x: target.x, y: target.y - 168, until: now + 1300 };
+  try {
+    gameAudio.hit();
+  } catch (error) {
+    console.warn('Trefferton nicht verfügbar', error);
+  }
 }
 
 function oval(x, y, rx, ry, color, angle = 0, stroke = true) {
