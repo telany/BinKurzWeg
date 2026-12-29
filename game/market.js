@@ -59,6 +59,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 function openMarket() {
   cancelAnimationFrame(frame);
   roadTrip.stop();
+  motorsport.stop();
   keys.clear();
   pointer = null;
   const next = location.hash === '#wursthausen' ? 'markt' : location.hash.slice(1);
@@ -95,9 +96,12 @@ document.querySelector('#punch').onclick = () => { punch(); canvas.focus(); };
 window.addEventListener('keydown', e => {
   if (market.hidden) return;
   if (e.code === 'Escape') location.hash = '';
-  if (room==='ausbruch' && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+  if ((room==='ausbruch' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
-    if (!e.repeat) courtyardAction();
+    if (!e.repeat) {
+      if (room==='motorsport') motorsport.interact();
+      else courtyardAction();
+    }
     return;
   }
   if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
@@ -118,6 +122,11 @@ canvas.onpointerdown = e => {
   if (room==='stadt') return;
   if (room==='provence') roadTrip.startEngine();
   steer(e);
+  if (room==='motorsport') {
+    if (motorsport.click(pointer.x,pointer.y)) canvas.setPointerCapture(e.pointerId);
+    else pointer=null;
+    return;
+  }
   const target=pointer;
   pointer=null;
   if (interactAt(target.x,target.y)) return;
@@ -138,7 +147,7 @@ canvas.onpointerdown = e => {
 };
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
 canvas.onpointercancel = () => { pointer = null; };
-canvas.onpointerup = () => { if (room==='provence') pointer=null; };
+canvas.onpointerup = () => { if (room==='provence' || room==='motorsport') pointer=null; };
 canvas.ondblclick = e => {
   if (room==='provence') { roadTrip.honk(); return; }
   if (e.button!==0 || !canPunch()) return;
@@ -150,6 +159,7 @@ canvas.ondblclick = e => {
 
 function punch() {
   const now = performance.now();
+  if (room==='motorsport') { motorsport.action(); return; }
   if (room==='provence') { roadTrip.honk(); return; }
   if (room==='stadt') { location.hash='provence'; return; }
   if (room === 'ausbruch') { courtyardAction(); return; }
@@ -584,6 +594,11 @@ function draw(now) {
   const down = (a,b) => Number(keys.has(a)||keys.has(b));
   let dx = down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
   let dy = down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
+  if (room==='motorsport') {
+    motorsport.draw(dt,dx,dy);
+    frame=requestAnimationFrame(draw);
+    return;
+  }
   if (room==='provence' || room==='stadt') {
     roadTrip.draw(dt,dx,dy);
     frame=requestAnimationFrame(draw);

@@ -6,7 +6,7 @@
 <title>Bin kurz weg</title>
 <script>
   // Only published builds have a release ID. Local files work offline.
-  const release = 'e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f';
+  const release = '8493e53acf40d01d1be1f7959d4a51a0f4349835';
   function gameAsset(path) {
     return release ? path + '?v=' + release : path;
   }
@@ -27,13 +27,14 @@
     check();
   }
 </script>
-<link rel="stylesheet" href="game/title.css?v=e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f">
-<script defer src="game/title.js?v=e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f"></script>
-<script defer src="game/routes.js?v=e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f"></script>
-<script defer src="game/drive.js?v=e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f"></script>
-<script defer src="game/market.js?v=e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f"></script>
+<link rel="stylesheet" href="game/title.css?v=8493e53acf40d01d1be1f7959d4a51a0f4349835">
+<script defer src="game/title.js?v=8493e53acf40d01d1be1f7959d4a51a0f4349835"></script>
+<script defer src="game/routes.js?v=8493e53acf40d01d1be1f7959d4a51a0f4349835"></script>
+<script defer src="game/drive.js?v=8493e53acf40d01d1be1f7959d4a51a0f4349835"></script>
+<script defer src="game/motorsport.js?v=8493e53acf40d01d1be1f7959d4a51a0f4349835"></script>
+<script defer src="game/market.js?v=8493e53acf40d01d1be1f7959d4a51a0f4349835"></script>
 <main aria-label="Bin kurz weg">
-  <img src="game/title.png?v=e32c74b2b82d1fd0eb96e75f57a78ad9f14d235f" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
+  <img src="game/title.png?v=8493e53acf40d01d1be1f7959d4a51a0f4349835" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
   <nav aria-label="Startmenü">
     <button id="start">Eintauchen</button>
     <button id="settings">Einstellungen</button>
@@ -54,6 +55,7 @@
   <div class="controls">
     <button id="leave">Menü</button>
     <button id="orchard" hidden>Obstgarten</button>
+    <button id="pit-link" hidden>Box 23</button>
     <button id="toggle-chat" hidden aria-pressed="true">Chat</button>
     <span>WASD / Pfeile · Zum Laufen ziehen</span>
     <button id="punch">Schlagen · Leertaste</button>

@@ -98,6 +98,11 @@ dialog button { display: block; margin-top: 1em }
   .controls:has(#orchard:not([hidden])) span { display: none }
 }
 body:has(#market:not([hidden])) { align-items: center; padding: 0 }
+@media (max-width: 760px) {
+  .controls:has(#pit-link:not([hidden])) { flex-wrap: wrap; justify-content: space-evenly }
+  .controls:has(#pit-link:not([hidden])) button { font-size: .82rem; padding: .55em }
+  .controls:has(#pit-link:not([hidden])) span { display: none }
+}
 input { accent-color: #ff5597; width: 1.2em; height: 1.2em }
 dialog { width: min(24rem, 94vw); padding: clamp(.85rem, 4vw, 1.4rem) }
 dialog h1 { font-size: clamp(1.35rem, 7vw, 2rem) }

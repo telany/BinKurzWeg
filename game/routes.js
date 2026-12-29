@@ -10,8 +10,12 @@ const rooms = {
     ],
   },
   lieferhof: {
-    name:'Lieferhof', art:'yard', start:[830,815,-1], entries:{},
-    exits:[{x:830,y:898,arrow:'↓',to:'markt',reached:(x,y)=>y>897}],
+    name:'Lieferhof', art:'yard', start:[830,815,-1], entries:{motorsport:[1370,690,-1]},
+    exits:[
+      {x:830,y:898,arrow:'↓',to:'markt',reached:(x,y)=>y>897},
+      {x:1370,y:556,arrow:'↑',to:'motorsport',label:'Box 23 · Telany Motorsport',
+        reached:(x,y)=>x>1230 && x<1520 && y<550},
+    ],
   },
   gasse: {
     name:'Gasse', art:'lane', start:[165,705,1], entries:{ausbruch:[1490,705,-1]},
@@ -43,6 +47,9 @@ const rooms = {
   },
   stadt: {
     name:'In der Provence – Kirchplatz', art:'town', start:[480,787,1], entries:{}, exits:[],
+  },
+  motorsport: {
+    name:'Telany Motorsport – Wer bremst, verliert!', art:'pit', start:[0,0,1], entries:{}, exits:[],
   },
   wald: {
     name:'Hanks Wald', art:'forest', start:[1080,818,-1], entries:{},
@@ -92,6 +99,7 @@ function prepareRoom(from) {
   document.querySelector('.controls span').textContent='WASD / Pfeile · Zum Laufen ziehen' +
     (canPunch() ? ' · Doppelklick zum Schlagen' : room==='ausbruch' ? ' · E zum Untersuchen' : '');
   roadTrip.prepare();
+  motorsport.prepare(from);
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
 
@@ -133,11 +141,11 @@ function drawExits() {
     ctx.fillStyle='#191620';
     ctx.font='bold 34px system-ui';
     ctx.fillText(arrow,x,y+10);
-    if (near) {
+    if (near || exit.label) {
       ctx.font='bold 23px system-ui';
       ctx.lineWidth=6;
       ctx.fillStyle='white';
-      const label=rooms[to].name;
+      const label=exit.label || rooms[to].name;
       const edge=ctx.measureText(label).width/2+12;
       const tx=clamp(x,edge,1672-edge);
       const ty = y - (room==='obstgarten' ? 200 : 38);
@@ -149,6 +157,10 @@ function drawExits() {
 }
 
 function interactAt(x,y) {
+  if (room==='lieferhof' && x>1230 && x<1520 && y>170 && y<525) {
+    location.hash='motorsport';
+    return true;
+  }
   if (room==='obstgarten' && x>420 && x<645 && y>300 && y<450) {
     location.hash='provence';
     return true;
