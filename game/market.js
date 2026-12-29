@@ -55,18 +55,23 @@ function openMarket() {
   cancelAnimationFrame(frame);
   keys.clear();
   pointer = null;
-  market.hidden = location.hash !== '#wursthausen';
+  const next = location.hash.slice(1);
+  const from = room;
+  room = Object.hasOwn(rooms, next) ? next : '';
+  market.hidden = !room;
   document.querySelector('main').hidden = !market.hidden;
   if (market.hidden) return;
-  Object.assign(player, {x: 736, y: 792, face: 1, stunnedUntil: 0});
-  Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
+  const [x,y,face] = rooms[room].entries[from] || rooms[room].start;
+  Object.assign(player, {x,y,face,stunnedUntil: 0});
+  if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
+  prepareRoom();
   punchUntil = 0;
   flash = null;
   scene.hidden = true;
   menu.hidden = false;
   canvas.focus({preventScroll: true});
   previous = performance.now();
-  speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611, until: previous + 5500 };
+  speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611, until: from ? 0 : previous + 5500 };
   frame = requestAnimationFrame(draw);
 }
 window.addEventListener('hashchange', openMarket);
@@ -89,15 +94,21 @@ function steer(e) {
   pointer = { x: (e.clientX - box.left) * canvas.width / box.width,
     y: (e.clientY - box.top) * canvas.height / box.height };
 }
-canvas.onpointerdown = e => { canvas.setPointerCapture(e.pointerId); steer(e); };
+canvas.onpointerdown = e => {
+  steer(e);
+  if (interactAt(pointer.x,pointer.y)) { pointer=null; return; }
+  canvas.setPointerCapture(e.pointerId);
+};
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
 canvas.onpointercancel = () => { pointer = null; };
 
 function punch() {
   const now = performance.now();
+  if (room === 'wald') { talkToForest(player.x); return; }
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
   pointer = null;
   punchUntil = now + 165;
+  if (room !== 'wursthausen') return;
   const distance = obj => Math.hypot(obj.x - player.x - player.face * 65, obj.y - player.y);
   const target = targets.filter(obj => obj.hits !== maxHits && distance(obj) < 90)
     .sort((a,b) => distance(a) - distance(b))[0];
@@ -244,15 +255,18 @@ function draw(now) {
   if (walking) {
     const step = dt*365/Math.hypot(dx,dy);
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
-    const x = clamp(player.x+dx*step,70,1495);
-    const y = clamp(player.y+dy*step,480,922);
-    const accessible = (px,py) => {
-      if (px<610) return py>=850 || (px>=440 && py<=525);
-      if (px<733) return true;
-      return py >= (px<1170 ? 574 : px<1460 ? 602 : 690);
-    };
+    const x = clamp(player.x+dx*step,30,1642);
+    const minY = room==='wursthausen' && x<610 && player.y<540 ? 465 : 395;
+    const y = clamp(player.y+dy*step,minY,922);
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
+    const exit = rooms[room].exits.find(e => e.reached(player.x,player.y));
+    if (exit) { location.hash=exit.to; return; }
+  }
+  if (room !== 'wursthausen') {
+    drawRoom(now,walking);
+    frame=requestAnimationFrame(draw);
+    return;
   }
   mayor.x += mayor.speed*dt;
   mayor.speed *= Math.exp(-3.3*dt);
@@ -294,6 +308,7 @@ function draw(now) {
       }
     } else flower(actor,now);
   }
+  drawForeground();
   if (flash?.until>now) sprite(5,flash.x,flash.y+48,115);
   if (speech.until>now) {
     ctx.font='bold 30px system-ui';
@@ -305,5 +320,6 @@ function draw(now) {
     ctx.fillStyle='#30162b'; ctx.textAlign='center';
     ctx.fillText(speech.text,x,speech.y-23);
   }
+  drawExits();
   frame=requestAnimationFrame(draw);
 }
