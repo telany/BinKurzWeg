@@ -6,6 +6,7 @@
 <title>Bin kurz weg</title>
 <link rel="stylesheet" href="game/title.css">
 <script defer src="game/title.js"></script>
+<script defer src="game/market.js"></script>
 <main aria-label="Bin kurz weg">
   <img src="game/title.png" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
   <nav aria-label="Startmenü">
@@ -22,10 +23,29 @@
     </div>
   </section>
 </main>
+<section id="market" hidden aria-label="Wursthausen">
+  <canvas width="1672" height="941" tabindex="0" aria-label="Marktplatz. Mit Pfeiltasten oder WASD laufen, mit Leertaste schlagen."></canvas>
+  <div class="controls">
+    <button id="leave">Menü</button>
+    <span>WASD / Pfeile · Zum Laufen ziehen</span>
+    <button id="punch">Schlagen · Leertaste</button>
+  </div>
+</section>
 <dialog aria-labelledby="heading">
   <form method="dialog">
     <h1 id="heading">Einstellungen</h1>
+    <div class="volume">
+      <label for="sound">Sound-Lautstärke</label>
+      <output for="sound"></output>
+      <input id="sound" type="range" min="0" max="100" value="80">
+    </div>
+    <div class="volume">
+      <label for="music">Musik-Lautstärke</label>
+      <output for="music"></output>
+      <input id="music" type="range" min="0" max="100" value="50">
+    </div>
     <label><input type="checkbox" id="hints" checked> Interaktive Stellen markieren</label>
+    <button type="button" id="test-hit">Treffer testen</button>
     <button>Zurück</button>
   </form>
 </dialog>

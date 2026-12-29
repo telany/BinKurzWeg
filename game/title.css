@@ -54,7 +54,21 @@ p, h1 { margin: 0 0 .7em }
 .caption button, dialog button { background: #ff5597; color: #081822; font-weight: bold }
 dialog::backdrop { background: #020910bf }
 dialog button { display: block; margin-top: 1em }
+#market { width: min(100%, calc((100dvh - 54px) * 1.7768)); user-select: none }
+#market canvas { display: block; width: 100%; touch-action: none; outline: none }
+.controls { display: flex; align-items: center; justify-content: space-between; font-size: clamp(.8rem, 1.5vw, 1rem); height: 54px }
+.controls button { background: #ffe4a3; color: #281425; font-weight: bold; touch-action: manipulation }
+#punch { background: #ff8296 }
+@media (max-width: 600px) {
+  .controls span { display: none }
+}
+body:has(#market:not([hidden])) { align-items: center; padding: 0 }
 input { accent-color: #ff5597; width: 1.2em; height: 1.2em }
+dialog { width: min(24rem, 94vw); padding: clamp(.85rem, 4vw, 1.4rem) }
+dialog h1 { font-size: clamp(1.35rem, 7vw, 2rem) }
+.volume { display: grid; grid-template-columns: 1fr auto; margin-bottom: .6rem }
+.volume output { font-variant-numeric: tabular-nums; color: #ff91bb }
+.volume input { grid-column: 1 / -1; width: 100%; height: 2.5rem; margin: 0; cursor: pointer }
 @media (max-aspect-ratio: 6/5), (max-width: 700px) {
   main { width: 100% }
   nav:not([hidden]) { display: grid; padding: 1em; gap: .5em }
