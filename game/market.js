@@ -15,11 +15,11 @@ const mayor = { x: 856, y: 790, speed: 0, hits: 0, sound: 'lettuce', lines: [
   'Wählen Sie doch einen anderen!', 'Ich hab doch schon den Strunk voll!',
 ] };
 const flowers = [
-  { x: 595, y: 883, color: '#ffa45e', tilt: -1, sound: 'flower', lines: [
+  { x: 945, y: 710, color: '#ffa45e', tilt: -1, sound: 'flower', lines: [
     'Ich hab Albträume von Rasenmähern. Immer dieser Schnitt am Ende!',
     'Ich blüh gleich auf!', 'Hast du ’nen grünen Daumen oder nur die Faust?',
   ] },
-  { x: 1320, y: 864, color: '#fffdf5', tilt: 1, sound: 'flower', lines: [
+  { x: 555, y: 710, color: '#fffdf5', tilt: 1, sound: 'flower', lines: [
     'Er liebt mich. Er liebt mich. Ich hör jetzt auf.', 'Mich knickt so schnell keiner!',
     'Kannst du das bitte durch die Blume sagen?', 'Ich bin hier fest verwurzelt.',
   ] },
@@ -38,7 +38,8 @@ const props = [
 const dandelion = { x: 910, y: 875, sound: 'flower', lines: [
   'Wer pustet hier wen weg?', 'Siehst du jetzt auch Pusteblumen?', 'Klein, aber Löwe!',
 ] };
-const targets = [mayor, dandelion, ...flowers, ...props];
+const targets = [mayor, dandelion, ...props];
+const mower = {x: 1340, y: 710, direction: -1, started: null, sound: 'engine'};
 
 function nextLine(target) {
   if (!target.remaining?.length) target.remaining = [...target.lines];
@@ -67,13 +68,18 @@ function openMarket() {
   Object.assign(player, {x,y,face,stunnedUntil: 0});
   if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
   prepareRoom();
+  if (room === 'obstgarten') {
+    Object.assign(mower, {x:1340, direction:-1, started:null});
+    for (const f of flowers) f.flattened = f.hit = -Infinity;
+  }
   punchUntil = 0;
   flash = null;
   scene.hidden = true;
   menu.hidden = false;
   canvas.focus({preventScroll: true});
   previous = performance.now();
-  speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611, until: from ? 0 : previous + 5500 };
+  speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611,
+    until: !from && room==='wursthausen' ? previous + 5500 : 0 };
   frame = requestAnimationFrame(draw);
 }
 window.addEventListener('hashchange', openMarket);
@@ -106,17 +112,28 @@ canvas.onpointercancel = () => { pointer = null; };
 
 function punch() {
   const now = performance.now();
-  if (room === 'wald') { talkToForest(player.x); return; }
+  if (room === 'wald') { babyTalk(); return; }
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
   pointer = null;
   punchUntil = now + 165;
-  if (room !== 'wursthausen') return;
+  if (room !== 'wursthausen' && room !== 'obstgarten') return;
   const distance = obj => Math.hypot(obj.x - player.x - player.face * 65, obj.y - player.y);
-  const target = targets.filter(obj => obj.hits !== maxHits && distance(obj) < 90)
+  const candidates = room==='obstgarten' ? [mower,...flowers] : targets;
+  const target = candidates.filter(obj => {
+    if (obj===mower) return mower.started===null && distance(obj)<130;
+    return obj.hits!==maxHits && !(now-obj.flattened<3500) && distance(obj)<90;
+  })
     .sort((a,b) => distance(a) - distance(b))[0];
   if (!target) return;
   flash = { x: player.x + player.face * 76, y: player.y - 47, until: now + 135 };
   target.hit = now;
+  if (target === mower) {
+    mower.started = now;
+    speech = {text:'Oh nein. Genau wie im Traum!', x:flowers[mower.direction<0 ? 0 : 1].x,
+      y:510, until:now+1950};
+    gameAudio.hit(mower.sound);
+    return;
+  }
   if (target === dandelion) {
     player.stunnedUntil = now + 1250;
     player.x = clamp(player.x - player.face * 55, 70, 1495);
@@ -150,6 +167,12 @@ function flower(f, now) {
   const hit = elapsed < 600;
   ctx.save();
   ctx.translate(f.x, f.y);
+  const age = now-f.flattened;
+  if (age < 3950) {
+    const rise = clamp((age-3500)/450,0,1);
+    const height = 0.13+0.87*rise+Math.sin(rise*Math.PI)*0.28;
+    ctx.scale(1.15-0.15*rise,height);
+  }
   ctx.rotate(f.tilt * (0.12 + Math.sin(now/540)*0.065 + (hit ? Math.sin(elapsed/55)*(1-elapsed/600)*0.8 : 0)));
   ctx.lineWidth = 3.5;
   ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-95); ctx.stroke();
@@ -279,7 +302,7 @@ function draw(now) {
   ctx.strokeStyle='#321627';
   if (backdrop.naturalWidth) ctx.drawImage(backdrop,0,0,1672,941);
   street(now);
-  const actors = [...flowers,player,dandelion];
+  const actors = [player,dandelion];
   if (mayor.hits < maxHits) actors.push(mayor);
   else leaves(now);
   actors.sort((a,b)=>a.y-b.y);
@@ -308,9 +331,15 @@ function draw(now) {
         ctx.fillText(score,mayor.x,mayor.y+19);
         ctx.lineWidth=3;
       }
-    } else flower(actor,now);
+    }
   }
   drawForeground();
+  drawHitFeedback(now);
+  drawExits();
+  frame=requestAnimationFrame(draw);
+}
+
+function drawHitFeedback(now) {
   if (flash?.until>now) sprite(5,flash.x,flash.y+48,115);
   if (speech.until>now) {
     ctx.font='bold 30px system-ui';
@@ -322,6 +351,4 @@ function draw(now) {
     ctx.fillStyle='#30162b'; ctx.textAlign='center';
     ctx.fillText(speech.text,x,speech.y-23);
   }
-  drawExits();
-  frame=requestAnimationFrame(draw);
 }

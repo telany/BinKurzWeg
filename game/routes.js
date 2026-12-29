@@ -47,7 +47,7 @@ function prepareRoom() {
   if (rooms[room].art) picture(rooms[room].art);
   if (forest) picture('tanya');
   market.setAttribute('aria-label',rooms[room].name);
-  const action = forest ? 'Ansprechen' : 'Schlagen';
+  const action = forest ? 'Glubschi' : 'Schlagen';
   document.querySelector('#punch').textContent = action + ' · Leertaste';
   canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. Leertaste zum ' + action);
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
@@ -95,8 +95,9 @@ function drawExits() {
       ctx.fillStyle='white';
       const label=rooms[to].name;
       const tx=clamp(x,110,1560);
-      ctx.strokeText(label,tx,y-38);
-      ctx.fillText(label,tx,y-38);
+      const ty = y - (room==='obstgarten' ? 200 : 38);
+      ctx.strokeText(label,tx,ty);
+      ctx.fillText(label,tx,ty);
     }
   }
   ctx.restore();
@@ -107,11 +108,6 @@ function interactAt(x,y) {
   if (exit) { location.hash=exit.to; return true; }
   if (room!=='wald') return false;
   if (Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
-  if ((x>190 && x<345 && y>170 && y<580) ||
-      (x>440 && x<765 && y>200 && y<620)) {
-    talkToForest(x);
-    return true;
-  }
   return false;
 }
 
@@ -132,27 +128,27 @@ const chatColors = {
   nationdemon: '#ffcf80',
 };
 const forestLines = [
-  ['Hank', 'olaf_montgomery_jr', 'Der Typ der am Strick baumelt und sich trotzdem noch beschwert muss einfach deutscher sein'],
-  ['Hank', 'olaf_montgomery_jr', 'Hank, wahrscheinlich weil er da hankt'],
-  ['Baum', 'olaf_montgomery_jr', 'Se-ast-ian.... Grandios.'],
-  ['Baum', 'olaf_montgomery_jr', 'Linde de Mol'],
-  ['Hank', 'olaf_montgomery_jr', 'Er trinkt bestimmt gern Hankel trocken'],
-  ['Baum', 'xsleepyhollow95x', 'seastian macht gerade Astralprojektion :D'],
-  ['Baum', 'olaf_montgomery_jr', 'Er kann bestimmt sehr gut Wurzeln berechnen'],
-  ['Baum', 'olaf_montgomery_jr', 'Ge-scheit-ert?'],
-  ['Baum', 'xsleepyhollow95x', 'Sozusagen ein Akt der Höflichkeit :D'],
-  ['Baum', 'xsleepyhollow95x', 'oder ein Ast'],
-  ['Hank', 'olaf_montgomery_jr', 'Das hat ihn jetzt gekr-hankt'],
-  ['Hank', 'nationdemon', 'Hank hängt rum ...'],
-  ['Hank', 'olaf_montgomery_jr', 'Vielleicht muss er gesp-hankt werden'],
-  ['Hank', 'olaf_montgomery_jr', 'Vielleicht musst du ihm ein Gesch-hank machen'],
-  ['Hank', 'nationdemon', 'tHank you very much'],
-  ['Baum', 'olaf_montgomery_jr', 'Du kannst ihm das Harz von se-ast-ian geben'],
-  ['Baum', 'olaf_montgomery_jr', 'Se-ast-ian lebt bestimmt von Harz vier'],
-  ['Baum', 'nationdemon', 'Harzlichen Glückwunsch, da brauchste aber lange, bist Du Dir da was abgeZWEIGt hast. ..'],
+  ['olaf_montgomery_jr', 'Der Typ der am Strick baumelt und sich trotzdem noch beschwert muss einfach deutscher sein'],
+  ['olaf_montgomery_jr', 'Hank, wahrscheinlich weil er da hankt'],
+  ['olaf_montgomery_jr', 'Se-ast-ian.... Grandios.'],
+  ['olaf_montgomery_jr', 'Linde de Mol'],
+  ['olaf_montgomery_jr', 'Er trinkt bestimmt gern Hankel trocken'],
+  ['xsleepyhollow95x', 'seastian macht gerade Astralprojektion :D'],
+  ['olaf_montgomery_jr', 'Er kann bestimmt sehr gut Wurzeln berechnen'],
+  ['olaf_montgomery_jr', 'Ge-scheit-ert?'],
+  ['xsleepyhollow95x', 'Sozusagen ein Akt der Höflichkeit :D'],
+  ['xsleepyhollow95x', 'oder ein Ast'],
+  ['olaf_montgomery_jr', 'Das hat ihn jetzt gekr-hankt'],
+  ['nationdemon', 'Hank hängt rum ...'],
+  ['olaf_montgomery_jr', 'Vielleicht muss er gesp-hankt werden'],
+  ['olaf_montgomery_jr', 'Vielleicht musst du ihm ein Gesch-hank machen'],
+  ['nationdemon', 'tHank you very much'],
+  ['olaf_montgomery_jr', 'Du kannst ihm das Harz von se-ast-ian geben'],
+  ['olaf_montgomery_jr', 'Se-ast-ian lebt bestimmt von Harz vier'],
+  ['nationdemon', 'Harzlichen Glückwunsch, da brauchste aber lange, bist Du Dir da was abgeZWEIGt hast. ..'],
 ];
 const toggleChat = document.querySelector('#toggle-chat');
-let pendingLines = [];
+let nextChatLine = 0;
 let chatEnabled = true;
 
 function updateChat() {
@@ -160,7 +156,7 @@ function updateChat() {
   toggleChat.hidden = room !== 'wald';
   toggleChat.setAttribute('aria-pressed', String(chatEnabled));
   forestChat.hidden = toggleChat.hidden || !chatEnabled;
-  if (!forestChat.hidden) chatTimeout = setTimeout(() => postChat(), 700);
+  if (!forestChat.hidden) chatTimeout = setTimeout(postChat, 700);
 }
 toggleChat.onclick = () => {
   chatEnabled = !chatEnabled;
@@ -168,16 +164,9 @@ toggleChat.onclick = () => {
   canvas.focus({preventScroll:true});
 };
 
-function postChat(topic) {
-  clearTimeout(chatTimeout);
-  if (!pendingLines.length) pendingLines = [...forestLines];
-  const index = topic ? pendingLines.findIndex(line => line[0] === topic) : 0;
-  // Manual requests can finish one thread before the other.
-  if (index < 0) {
-    pendingLines.push(...forestLines.filter(line => line[0] === topic));
-    return postChat(topic);
-  }
-  const [[,name,text]] = pendingLines.splice(index,1);
+function postChat() {
+  const [name,text] = forestLines[nextChatLine];
+  nextChatLine = (nextChatLine + 1) % forestLines.length;
   const message = document.createElement('div');
   const author = document.createElement('strong');
   author.style.color = chatColors[name];
@@ -195,14 +184,7 @@ function postChat(topic) {
         {duration: 300, easing: 'ease-out'});
     }
   }
-  chatTimeout = setTimeout(() => postChat(), 1650 + text.length*39 + Math.random()*800);
-}
-
-function talkToForest(x) {
-  if (x>=760) { babyTalk(); return; }
-  chatEnabled = true;
-  updateChat();
-  postChat(x<400 ? 'Hank' : 'Baum');
+  chatTimeout = setTimeout(postChat, 1650 + text.length*39 + Math.random()*800);
 }
 
 const spider = {x: 895, y: 430, scale: 0.45};
@@ -281,6 +263,101 @@ function drawMist(now) {
   ctx.restore();
 }
 
+function advanceMower(now) {
+  if (mower.started === null) return;
+  const t = clamp((now-mower.started)/2700,0,1);
+  const travel = (1-Math.cos(t*Math.PI))/2;
+  const previousX = mower.x;
+  mower.x = 275 + 1065*(mower.direction===1 ? travel : 1-travel);
+  for (const f of flowers) {
+    // Test the whole swept edge, including frames skipped in a background tab.
+    const contact = f.x-mower.direction*60;
+    if ((previousX-contact)*mower.direction<0 && (mower.x-contact)*mower.direction>=0) {
+      f.flattened = f.hit = now;
+      f.spray = mower.direction;
+      gameAudio.hit('flower');
+    }
+  }
+  if (t===1) {
+    mower.started=null;
+    mower.direction*=-1;
+  }
+}
+
+function drawMower(now) {
+  const running=mower.started!==null;
+  ctx.save();
+  ctx.translate(mower.x,mower.y);
+  ctx.scale(mower.direction,1);
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  ctx.strokeStyle='#281628';
+  oval(0,0,107,13,'#44520d55',0,false);
+  const handle = new Path2D('M-51 -33 L-143 -163 L-179 -163 M-28 -49 L-112 -163 L-143 -163');
+  ctx.lineWidth=11; ctx.stroke(handle);
+  ctx.lineWidth=5; ctx.strokeStyle='#d2d7d0'; ctx.stroke(handle);
+  ctx.strokeStyle='#281628';
+  ctx.lineWidth=14; ctx.stroke(new Path2D('M-178 -163 L-117 -163'));
+  ctx.lineWidth=4;
+  function casing(x,y,w,h,r,color) {
+    ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+    ctx.fillStyle=color; ctx.fill(); ctx.stroke();
+  }
+  casing(-135,-77,95,59,12,'#484052');
+  ctx.stroke(new Path2D('M-118 -66 L-118 -32 M-104 -66 L-104 -32 M-90 -66 L-90 -32'));
+  ctx.save();
+  if (running) ctx.translate(0,Math.sin(now/17)*2.5);
+  casing(-53,-95,107,60,15,'#353141');
+  casing(-32,-114,39,18,6,'#312636');
+  casing(-58,-104,119,38,14,'#f34436');
+  casing(-10,-94,56,18,6,'#ffe395');
+  ctx.stroke(new Path2D('M4 -89 L4 -82 M18 -89 L18 -82 M32 -89 L32 -82'));
+  ctx.restore();
+  casing(-91,-57,186,41,17,'#e63731');
+  casing(-95,-31,195,14,6,'#a92533');
+  for (const x of [-65,65]) {
+    ctx.save(); ctx.translate(x,-25); ctx.rotate(mower.x*mower.direction/25);
+    oval(0,0,26,26,'#353042');
+    oval(0,0,17,17,'#fff0c1');
+    ctx.stroke(new Path2D('M0 -16 V16 M-16 0 H16'));
+    oval(0,0,6,6,'#ef5945');
+    ctx.restore();
+  }
+  if (running) {
+    for (let i=0;i<13;i++) {
+      const t=(now/380+i/13)%1;
+      oval(-95-t*(55+i*5),-15-180*t*(1-t),3,9,'#689c38',i+t*5,false);
+    }
+  }
+  ctx.restore();
+}
+
+function drawOrchard(now,pose) {
+  advanceMower(now);
+  ctx.strokeStyle='#321627';
+  const drawPlayer=()=>{
+    const {x,y,face}=player;
+    oval(x,y,46,9,'#55253b44',0,false);
+    sprite(now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face,now<punchUntil?0.32:0.46);
+  };
+  if (player.y<mower.y) drawPlayer();
+  for (const f of flowers) {
+    oval(f.x,f.y,38,8,'#44520d55',0,false);
+    flower(f,now);
+    const t=(now-f.flattened)/850;
+    if (t<1) {
+      ctx.lineWidth=2;
+      for (let i=0;i<9;i++) {
+        oval(f.x+(i-4)*t*32-f.spray*30*t, f.y-12-(500+i*40)*t*(1-t),
+          6,12,f.color,i+8*t);
+      }
+    }
+  }
+  drawMower(now);
+  if (player.y>=mower.y) drawPlayer();
+  drawHitFeedback(now);
+}
+
 function drawRoom(now,walking) {
   const bg=picture(rooms[room].art);
   if (!bg.naturalWidth) { ctx.clearRect(0,0,1672,941); return; }
@@ -300,6 +377,8 @@ function drawRoom(now,walking) {
     ctx.save(); ctx.translate(x,y); ctx.scale(-face,1);
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*0.45,-size*0.974,size,size);
     ctx.restore();
+  } else if (room==='obstgarten') {
+    drawOrchard(now,pose);
   } else {
     oval(x,y,46,9,'#55253b44',0,false);
     sprite(now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face,now<punchUntil?0.32:0.46);
