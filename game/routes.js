@@ -1,7 +1,7 @@
 // Coordinates are in the 1672 × 941 scene. Spawns sit outside the return trigger.
 const rooms = {
-  wursthausen: {
-    name: 'Wursthausen', start: [736,792,1],
+  markt: {
+    name: 'Markt', start: [736,792,1],
     entries: { lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1] },
     exits: [
       {x:1120,y:397,arrow:'↑',to:'lieferhof',reached:(x,y)=>x>1055 && x<1180 && y<415},
@@ -11,23 +11,30 @@ const rooms = {
   },
   lieferhof: {
     name:'Lieferhof', art:'yard', start:[830,815,-1], entries:{},
-    exits:[{x:830,y:898,arrow:'↓',to:'wursthausen',reached:(x,y)=>y>897}],
+    exits:[{x:830,y:898,arrow:'↓',to:'markt',reached:(x,y)=>y>897}],
   },
   gasse: {
-    name:'Sockengasse', art:'lane', start:[165,705,1], entries:{ausbruch:[1490,705,-1]},
+    name:'Gasse', art:'lane', start:[165,705,1], entries:{ausbruch:[1490,705,-1]},
     exits:[
-      {x:52,y:713,arrow:'←',to:'wursthausen',reached:x=>x<60},
+      {x:52,y:713,arrow:'←',to:'markt',reached:x=>x<60},
       {x:1620,y:705,arrow:'→',to:'ausbruch',reached:x=>x>1610},
     ],
   },
   ausbruch: {
-    name:'Tanya und Lany brechen aus', art:'courtyard', start:[925,825,-1], entries:{},
+    name:'Tanya und Lany brechen aus', art:'courtyard', start:[925,825,-1], entries:{negativ:[1130,815,1]},
     exits:[{x:54,y:810,arrow:'←',to:'gasse',reached:x=>x<60}],
+  },
+  negativ: {
+    name:'Vor der Nervenheilanstalt', art:'grounds', start:[556,851,1], entries:{},
+    exits:[
+      {x:54,y:810,arrow:'←',to:'ausbruch',reached:x=>x<60},
+      {x:1610,y:802,arrow:'→',to:'lieferhof',reached:x=>x>1600},
+    ],
   },
   obstgarten: {
     name:'Obstgarten', art:'orchard', start:[1500,710,-1], entries:{wald:[165,710,1]},
     exits:[
-      {x:1620,y:710,arrow:'→',to:'wursthausen',reached:x=>x>1610},
+      {x:1620,y:710,arrow:'→',to:'markt',reached:x=>x>1610},
       {x:52,y:710,arrow:'←',to:'wald',reached:x=>x<60},
     ],
   },
@@ -48,27 +55,32 @@ function picture(name) {
 }
 const forestChat = document.querySelector('#forest-chat');
 let chatTimeout, babyClip, babyTime = -Infinity;
-function prepareRoom() {
+function prepareRoom(from) {
   babyClip?.pause();
   const forest = room === 'wald';
   if (rooms[room].art) picture(rooms[room].art);
   if (forest) picture('tanya');
-  if (room==='ausbruch') {
-    picture('duo');
+  if (room==='gasse') for (const bin of laneBins) bin.hit=-Infinity;
+  const escapeRoom=room==='ausbruch' || room==='negativ';
+  if (escapeRoom) picture('duo');
+  if (room==='ausbruch' && from!=='negativ') {
     washStarted=null;
     hasKey=false;
   }
+  if (room==='negativ') hasKey=true;
+  if (room==='negativ') groundsTopic='';
   market.setAttribute('aria-label',rooms[room].name);
-  const action = room==='ausbruch' ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
+  const action = escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
   document.querySelector('#punch').textContent = action + ' · Leertaste';
   canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. Leertaste zum ' + action);
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
 
 function accessible(x,y) {
+  if (room==='negativ') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
   if (room==='ausbruch') return y>=755 && x<1575;
   if (room==='wald') return y>=Math.max(655,789-x*0.082) && y<=890 && x>=135;
-  if (room!=='wursthausen') return y>=(room==='obstgarten'?465:525);
+  if (room!=='markt') return y>=(room==='obstgarten'?465:525);
   if (x<610) return y>=850 || (y>=435 && y<=529);
   if (x<733) return y>=439;
   if (x<1170) return y>=574 || (y>=435 && y<=485) || (x>1055 && y<=465);
@@ -121,6 +133,7 @@ function interactAt(x,y) {
   const exit=rooms[room].exits.find(e=>Math.hypot(x-e.x,y-e.y)<48);
   if (exit) { location.hash=exit.to; return true; }
   if (room==='ausbruch') return courtyardAction(x,y);
+  if (room==='negativ') return groundsAction(x,y);
   if (room!=='wald') return false;
   if (Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
   return false;
@@ -388,7 +401,7 @@ function courtyardAction(x=player.x,y=500) {
     courtyardSay(hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
       : 'Tanya: Seit wann klappern Socken?');
   } else if (x>1130 && y>275 && y<695) {
-    if (hasKey) location.hash='lieferhof';
+    if (hasKey) location.hash='negativ';
     else courtyardSay('Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
   } else if (y>150 && y<330 && x>185 && x<610) {
     courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?');
@@ -401,8 +414,7 @@ function courtyardAction(x=player.x,y=500) {
   return true;
 }
 
-function drawCourtyard(now,pose,bg) {
-  const {x,y,face}=player;
+function drawCourtyard(now,bg) {
   const t=(now-washStarted)/1850;
   if (washStarted!==null && t<1) {
     ctx.save();
@@ -427,6 +439,58 @@ function drawCourtyard(now,pose,bg) {
     }
     ctx.restore();
   }
+}
+
+let groundsTopic='', knockTime=-Infinity;
+const groundsLines={
+  bin:['Tanya: Alles Negative muss weg. Soll ich dich da reinstecken, Einhörnchen?',
+    'Lany: Trau dich! Du zuerst!'],
+  door:['Tanya: Wir wollen ausbrechen. Muss ich dafür erst mal rein?',
+    'Lany: Klingel doch. Vielleicht lassen sie uns draußen.'],
+  sheep:['Tanya: Datsch? Bist du hier das Wachschaf?',
+    'Lany: Seit drei Nächten. Es zählt sich ständig selbst und schläft ein.'],
+  tower:['Tanya: Die Uhr geht falsch.', 'Lany: Die geht wenigstens. Wir stehen hier immer noch.'],
+  lany:['Lany: Ich hab einen Fluchtplan. Siehst du den Weg hinter dem Schaf?',
+    'Tanya: Du meinst, wir gehen einfach? Wie unprofessionell.'],
+};
+
+function groundsAction(x=player.x,y=500) {
+  let topic;
+  if (arguments.length && Math.abs(x-player.x)<78 && y>player.y-360 && y<player.y-40) topic='lany';
+  else if (y>743) return false;
+  else if (x<370 && y>455) topic='bin';
+  else if (x>1180 && y>425) topic='sheep';
+  else if (y<245) topic='tower';
+  else topic='door';
+  if (topic==='door') knockTime=performance.now();
+  const reply=groundsTopic===topic && speech.until>performance.now();
+  courtyardSay(groundsLines[topic][reply ? 1 : 0]);
+  groundsTopic=reply ? '' : topic;
+  pointer=null;
+  return true;
+}
+
+function drawGrounds(now) {
+  ctx.save();
+  for (const x of [644,1028]) {
+    const glow=ctx.createRadialGradient(x,415,5,x,415,58);
+    glow.addColorStop(0,'rgba(255,230,110,'+(0.38+0.12*Math.sin(now/480+x))+')');
+    glow.addColorStop(1,'rgba(255,196,66,0)');
+    oval(x,415,58,58,glow,0,false);
+  }
+  const elapsed=now-knockTime;
+  if (elapsed>=0 && elapsed<720) {
+    ctx.translate(836,441-Math.sin(elapsed*Math.PI/240)*7);
+    ctx.rotate(-0.1);
+    ctx.font='bold 32px system-ui'; ctx.textAlign='center';
+    ctx.lineWidth=6; ctx.strokeStyle='#271631'; ctx.fillStyle='#ffe697';
+    ctx.strokeText('KLOPF!',0,0); ctx.fillText('KLOPF!',0,0);
+  }
+  ctx.restore();
+}
+
+function drawDuo(now,pose) {
+  const {x,y,face}=player;
   const sheet=picture('duo');
   const scale=(385+(y-755)*0.45)/955;
   const [left,center,right]=[[0,265,470],[470,727,1000],[1000,1260,1536]][pose];
@@ -438,6 +502,96 @@ function drawCourtyard(now,pose,bg) {
   ctx.restore();
   ctx.strokeStyle='#281934';
   drawHitFeedback(now);
+}
+
+const raccoon={x:373,y:399,hit:-Infinity,sound:'pedro'};
+const laneBins=[
+  {x:169,eyes:179,y:449,color:'#ffdb26',mood:'shock',
+    lines:['Ich hab doch gerade erst zugemacht!', 'Deckel drauf und Ruhe!', 'Hilfe! Sperrmüll!']},
+  {x:264,eyes:273,y:449,color:'#66c1f5',mood:'dizzy',
+    lines:['Wer hat die Straße gedreht?', 'Ich seh zwei gelbe Tonnen!', 'Mir wird ganz grün.']},
+  raccoon,
+  {x:861,eyes:863,y:443,color:'#d8b5d3',mood:'tongue',
+    lines:['Bäh! Restgeschmack!', 'War das etwa Bio?', 'Ich spuck dir den Pfandbon aus!']},
+  {x:947,eyes:947,y:443,color:'#ffdc27',mood:'angry',
+    lines:['Dafür gibt’s einen auf den Deckel!', 'Ich kenn die Müllabfuhr persönlich!', 'Trenn dich von der Faust!']},
+  {x:1029,eyes:1029,y:443,color:'#67c6fa',mood:'cry',
+    lines:['Ich bin doch schon leer!', 'Das geht mir an die Räder.', 'Jetzt läuft mir der Boden aus!']},
+];
+function nearestBin(x) {
+  return laneBins.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);
+}
+
+function drawLaneBins(now,bg) {
+  ctx.save();
+  ctx.lineWidth=3;
+  ctx.lineCap='round';
+  ctx.strokeStyle='#191320';
+  for (const bin of laneBins) {
+    if (bin===raccoon) continue;
+    const {x,y,eyes,color,mood}=bin;
+    const age=now-bin.hit;
+    const phase=(now+x*17)%(2600+x%7*290);
+    const blink=Math.max(0,1-Math.abs(phase-110)/105);
+    const hit=age<1650;
+    if (!hit && !blink) continue;
+    const pulse=hit ? Math.min(1,age/90,(1650-age)/260) : 0;
+    const wave=hit ? Math.sin(age/75) : 0;
+    // Cover the painted eyes only while the expression changes.
+    ctx.fillStyle=color;
+    ctx.fillRect(eyes-21,y-12,42,25);
+    for (const side of [-1,1]) {
+      const ex=eyes+side*9.5;
+      const height=hit ? 10+(mood==='shock'?5*pulse:0) : 10*(1-blink);
+      oval(ex,y,9.5,Math.max(0.5,height),'#fffdf7');
+      if (height>3) {
+        const dx=mood==='dizzy' ? wave*5*side : -side*2;
+        const dy=mood==='dizzy' ? Math.cos(age/75)*5 : 0;
+        oval(ex+dx,y+dy,2.7,Math.min(3,height-1),'#191320',0,false);
+      }
+      if (hit && mood==='angry') {
+        ctx.beginPath(); ctx.moveTo(ex-side*8,y-4); ctx.lineTo(ex+side*10,y-14); ctx.stroke();
+      }
+      if (hit && mood==='cry') {
+        const fall=(age+side*100)%380/380;
+        oval(ex+side*fall*15,y+11+fall*46,4,7,'#89e9ff',-side*0.3);
+      }
+    }
+    if (!hit) continue;
+    const mouth=y+27;
+    oval(eyes,mouth,12,3+6*pulse,'#40152d');
+    if (mood==='tongue') oval(eyes+wave*4,mouth+10,8,13,'#ff738b',-wave*0.4);
+    // Raise the original illustrated lid above a dark opening.
+    const lift=pulse*(mood==='shock'?47:16)*(0.72+wave*0.28);
+    const top=y-46;
+    ctx.save();
+    ctx.translate(x,top);
+    ctx.beginPath(); ctx.roundRect(-41,-lift+8,82,lift+16,9); ctx.fillStyle='#241827'; ctx.fill();
+    ctx.translate(0,-lift); ctx.rotate(wave*pulse*0.13);
+    ctx.beginPath(); ctx.roundRect(-42,0,84,26,[15,15,4,4]); ctx.clip();
+    ctx.drawImage(bg,x-42,top,84,26,-42,0,84,26);
+    ctx.restore();
+  }
+  ctx.restore();
+  drawRaccoon(now,bg);
+}
+
+function drawRaccoon(now,bg) {
+  const {x,y,hit}=raccoon;
+  const t=(now-hit)/3000;
+  if (t>=1) return;
+  // Magnify the painted face in a spinning circular close-up.
+  const rise=Math.min(1,t*9,(1-t)*9);
+  const radius=34+rise*(60+6*Math.sin(t*12*Math.PI));
+  ctx.save();
+  ctx.translate(x,y-rise*54);
+  ctx.rotate(t*4*Math.PI);
+  ctx.lineWidth=7;
+  ctx.strokeStyle='#251829';
+  oval(0,0,radius,radius,'#ffec93');
+  ctx.clip();
+  ctx.drawImage(bg,x-36,y-36,72,72,-radius,-radius,2*radius,2*radius);
+  ctx.restore();
 }
 
 function drawRoom(now,walking) {
@@ -459,13 +613,17 @@ function drawRoom(now,walking) {
     ctx.save(); ctx.translate(x,y); ctx.scale(-face,1);
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*0.45,-size*0.974,size,size);
     ctx.restore();
-  } else if (room==='ausbruch') {
-    drawCourtyard(now,pose,bg);
+  } else if (room==='ausbruch' || room==='negativ') {
+    if (room==='ausbruch') drawCourtyard(now,bg);
+    else drawGrounds(now);
+    drawDuo(now,pose);
   } else if (room==='obstgarten') {
     drawOrchard(now,pose);
   } else {
+    if (room==='gasse') drawLaneBins(now,bg);
     oval(x,y,46,9,'#55253b44',0,false);
     sprite(now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face,now<punchUntil?0.32:0.46);
+    if (room==='gasse') drawHitFeedback(now);
   }
   drawExits();
 }

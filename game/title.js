@@ -50,7 +50,7 @@ const gameAudio = {
 
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
-  dada: -14, gugu: -12,
+  dada: -14, gugu: -12, pedro: -14,
   lettuce: -6, engine: -8, vendor: -10, baker: -9, pigeon: -9,
   water: -6, tin: -3, mail: -12, flower: -11, burst: -9,
 };
@@ -74,7 +74,7 @@ function effect(name) {
 
 const effects = new Map();
 let activeReaction, reactionTimer;
-function playHit(name) {
+function playHit(name, rate=1) {
   if (!soundSlider.valueAsNumber) return;
   for (const key of ['slap', name]) {
     if (!effects.has(key)) effects.set(key, effect(key));
@@ -88,19 +88,23 @@ function playHit(name) {
   reactionTimer = setTimeout(() => {
     if (!soundSlider.valueAsNumber) return;
     activeReaction = effects.get(name);
+    activeReaction.preservesPitch=false;
+    activeReaction.playbackRate=rate;
     activeReaction.currentTime = 0;
     activeReaction.play().catch(console.warn);
   }, 100);
 }
 
-const samples = ['lettuce','engine','vendor','baker','pigeon','water','tin','mail','flower','burst'];
+const samples = ['lettuce','engine','vendor','baker','pigeon','water','tin','mail','flower','burst','meow','mower'];
 let sampleIndex = 0;
 document.querySelector('#test-hit').onclick = () => playHit(samples[sampleIndex++ % samples.length]);
-settings.addEventListener('close', () => {
+function stopReaction() {
   clearTimeout(reactionTimer);
   reactionTimer = null;
   activeReaction?.pause();
-});
+}
+settings.addEventListener('close', stopReaction);
+window.addEventListener('hashchange', stopReaction);
 
 try {
   hints.checked = localStorage.getItem('bkw.hints') !== 'off';
@@ -116,13 +120,15 @@ hints.onchange = () => {
   } catch { /* Keep the setting for this session. */ }
 };
 document.querySelector('#settings').onclick = () => settings.showModal();
-start.onclick = () => {
+start.onclick = () => { location.hash = 'markt'; };
+
+function openWindowPrologue() {
   menu.hidden = true;
   scene.hidden = false;
   ready = false;
   line.textContent = 'Tanya: „Seit wann hat mein Fenster Klettergriffe? Ciri, siehst du das auch?“';
   scene.querySelector('.cat').focus({preventScroll: true});
-};
+}
 scene.querySelector('.cat').onclick = () => {
   line.textContent = 'Ciri stupst das Einhorn an. Dann folgt ihr Blick dem Licht über Tanyas Schulter.';
 };
@@ -131,7 +137,7 @@ scene.querySelector('.moth').onclick = () => {
   line.textContent = 'Die Motte landet auf dem rosa Griff. Zum ersten Mal spüre ich rauen Stein unter den Fingern.';
 };
 scene.querySelector('.hold').onclick = () => {
-  if (ready) location.hash = 'wursthausen';
+  if (ready) location.hash = 'markt';
   else line.textContent = 'Meine Hand greift ins Leere. Nur ein kleiner heller Fleck tanzt auf der Scheibe.';
 };
 function returnToMenu() {

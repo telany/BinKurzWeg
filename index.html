@@ -6,7 +6,7 @@
 <title>Bin kurz weg</title>
 <script>
   // Only published builds have a release ID. Local files work offline.
-  const release = '20af3de297985b428b0aa27b60abacb2bd7d7120';
+  const release = '7109bdac336a1059b1219fba1911da54d2bdc669';
   function gameAsset(path) {
     return release ? path + '?v=' + release : path;
   }
@@ -27,12 +27,12 @@
     check();
   }
 </script>
-<link rel="stylesheet" href="game/title.css?v=20af3de297985b428b0aa27b60abacb2bd7d7120">
-<script defer src="game/title.js?v=20af3de297985b428b0aa27b60abacb2bd7d7120"></script>
-<script defer src="game/routes.js?v=20af3de297985b428b0aa27b60abacb2bd7d7120"></script>
-<script defer src="game/market.js?v=20af3de297985b428b0aa27b60abacb2bd7d7120"></script>
+<link rel="stylesheet" href="game/title.css?v=7109bdac336a1059b1219fba1911da54d2bdc669">
+<script defer src="game/title.js?v=7109bdac336a1059b1219fba1911da54d2bdc669"></script>
+<script defer src="game/routes.js?v=7109bdac336a1059b1219fba1911da54d2bdc669"></script>
+<script defer src="game/market.js?v=7109bdac336a1059b1219fba1911da54d2bdc669"></script>
 <main aria-label="Bin kurz weg">
-  <img src="game/title.png?v=20af3de297985b428b0aa27b60abacb2bd7d7120" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
+  <img src="game/title.png?v=7109bdac336a1059b1219fba1911da54d2bdc669" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
   <nav aria-label="Startmenü">
     <button id="start">Eintauchen</button>
     <button id="settings">Einstellungen</button>
@@ -47,7 +47,7 @@
     </div>
   </section>
 </main>
-<section id="market" hidden aria-label="Wursthausen">
+<section id="market" hidden aria-label="Markt">
   <aside id="forest-chat" hidden role="log" aria-label="Waldchat" aria-live="off"></aside>
   <canvas width="1672" height="941" tabindex="0" aria-label="Marktplatz. Mit Pfeiltasten oder WASD laufen, mit Leertaste schlagen."></canvas>
   <div class="controls">
@@ -72,6 +72,13 @@
     </div>
     <label><input type="checkbox" id="hints" checked> Interaktive Stellen markieren</label>
     <button type="button" id="test-hit">Treffer testen</button>
+    <details class="credits">
+      <summary>Tonquellen</summary>
+      <p><a href="https://commons.wikimedia.org/wiki/File:Meow.ogg" target="_blank" rel="noopener">Meow</a> von Dan Crosby, am Ende ausgeblendet und als MP3 unter
+        <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.</p>
+      <p><a href="https://commons.wikimedia.org/wiki/File:WWS_Lawnmower.ogg" target="_blank" rel="noopener">WWS Lawnmower</a> von Leena Ahonen, Work With Sounds.
+        Ausschnitt mit Blenden als MP3 unter <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+    </details>
     <button>Zurück</button>
   </form>
 </dialog>

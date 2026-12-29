@@ -38,8 +38,11 @@ const props = [
 const dandelion = { x: 910, y: 875, sound: 'flower', lines: [
   'Wer pustet hier wen weg?', 'Siehst du jetzt auch Pusteblumen?', 'Klein, aber Löwe!',
 ] };
-const targets = [mayor, dandelion, ...props];
-const mower = {x: 1340, y: 710, direction: -1, started: null, sound: 'engine'};
+const marketCat = {x:137,y:848,sound:'meow',hit:-Infinity,lines:[
+  'Pfoten weg!', 'Du hast noch acht Versuche.', 'Ich kündige. Fang deine Mäuse selbst!',
+]};
+const targets = [mayor, dandelion, marketCat, ...props];
+const mower = {x: 1340, y: 710, direction: -1, started: null, sound: 'mower'};
 
 function nextLine(target) {
   if (!target.remaining?.length) target.remaining = [...target.lines];
@@ -56,7 +59,7 @@ function openMarket() {
   cancelAnimationFrame(frame);
   keys.clear();
   pointer = null;
-  const next = location.hash.slice(1);
+  const next = location.hash === '#wursthausen' ? 'markt' : location.hash.slice(1);
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
   market.hidden = !room;
@@ -67,7 +70,7 @@ function openMarket() {
   const [x,y,face] = rooms[room].entries[from] || rooms[room].start;
   Object.assign(player, {x,y,face,stunnedUntil: 0});
   if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
-  prepareRoom();
+  prepareRoom(from);
   if (room === 'obstgarten') {
     Object.assign(mower, {x:1340, direction:-1, started:null});
     for (const f of flowers) f.flattened = f.hit = -Infinity;
@@ -79,7 +82,7 @@ function openMarket() {
   canvas.focus({preventScroll: true});
   previous = performance.now();
   speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611,
-    until: !from && room==='wursthausen' ? previous + 5500 : 0 };
+    until: !from && room==='markt' ? previous + 5500 : 0 };
   frame = requestAnimationFrame(draw);
 }
 window.addEventListener('hashchange', openMarket);
@@ -105,6 +108,14 @@ function steer(e) {
 canvas.onpointerdown = e => {
   steer(e);
   if (interactAt(pointer.x,pointer.y)) { pointer=null; return; }
+  if (room==='gasse') {
+    const bin=nearestBin(pointer.x);
+    if (Math.abs(pointer.x-bin.x)<52 && pointer.y>(bin===raccoon?350:395) && pointer.y<515) {
+      const face=player.x<bin.x ? 1 : -1;
+      pointer={x:bin.x-face*70,y:540,face};
+      return;
+    }
+  }
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
@@ -113,11 +124,24 @@ canvas.onpointercancel = () => { pointer = null; };
 function punch() {
   const now = performance.now();
   if (room === 'ausbruch') { courtyardAction(); return; }
+  if (room === 'negativ') { groundsAction(); return; }
   if (room === 'wald') { babyTalk(); return; }
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
   pointer = null;
   punchUntil = now + 165;
-  if (room !== 'wursthausen' && room !== 'obstgarten') return;
+  if (room === 'gasse') {
+    const fist = player.x + player.face * 65;
+    const bin=nearestBin(fist);
+    if (Math.hypot(fist-bin.x, player.y-525)<92) {
+      bin.hit=now;
+      flash={x:bin.x,y:470,until:now+135};
+      speech=bin===raccoon ? {until:0} : {text:nextLine(bin),x:bin.x,y:304,until:now+2450};
+      if (bin===raccoon) gameAudio.hit(raccoon.sound);
+      else gameAudio.hit('tin',0.79+laneBins.indexOf(bin)*0.09);
+    }
+    return;
+  }
+  if (room !== 'markt' && room !== 'obstgarten') return;
   const distance = obj => Math.hypot(obj.x - player.x - player.face * 65, obj.y - player.y);
   const candidates = room==='obstgarten' ? [mower,...flowers] : targets;
   const target = candidates.filter(obj => {
@@ -147,7 +171,7 @@ function punch() {
   }
   const text = burst ? '20/20 · Das Amt ist jetzt frei!' : nextLine(target);
   const vendor = target.sound === 'vendor';
-  speech = { text, x: vendor ? 523 : target.x, y: vendor ? 611 : target.y - 180,
+  speech = { text, x: vendor ? 523 : target.x, y: vendor ? 611 : target===marketCat ? 601 : target.y - 180,
     until: now + Math.max(1800, text.length*57) };
   try {
     gameAudio.hit(burst ? 'burst' : target.sound);
@@ -202,8 +226,46 @@ function sprite(index,x,y,size,face=1,anchor=0.5) {
 const bin = props.find(obj => obj.sound === 'tin');
 const mailbox = props.find(obj => obj.sound === 'mail');
 let blinkAt = 2200;
+function drawCat(now) {
+  const age=now-marketCat.hit;
+  const startled=age<950;
+  const lift=startled ? 26+6*Math.sin(age/47) : 6+6*Math.sin(now/480);
+  ctx.save();
+  ctx.lineCap='round';
+  // The tail curls up from the end of the painted tail.
+  ctx.beginPath();
+  ctx.moveTo(117,846);
+  ctx.bezierCurveTo(145,846,150,846-lift,139,845-lift);
+  ctx.lineWidth=15; ctx.strokeStyle='#1f1323'; ctx.stroke();
+  ctx.lineWidth=9; ctx.strokeStyle='#62445e'; ctx.stroke();
+  if (startled) {
+    ctx.lineWidth=2; ctx.strokeStyle='#211326';
+    for (const x of [136,163]) {
+      oval(x,800,10,9,'#ffef63');
+      oval(x+2,800,4,7,'#191220',0,false);
+    }
+    oval(150,815,5,4+3*Math.sin(age/80),'#ec8e97');
+  }
+  ctx.restore();
+}
+
+function drawBakerFoot(now) {
+  if (!backdrop.naturalWidth) return;
+  const shoe=new Path2D('M480 452 L495 431 Q501 424 505 433 Q507 440 492 461 L481 456 Z');
+  ctx.save();
+  ctx.fillStyle='#ffeca9'; ctx.fill(shoe);
+  ctx.translate(485,451);
+  ctx.rotate(0.33*(1+Math.sin(now/225)));
+  ctx.translate(-485,-451);
+  ctx.clip(shoe);
+  ctx.drawImage(backdrop,0,0,1672,941);
+  ctx.restore();
+}
+
 function street(now) {
   ctx.save();
+  drawCat(now);
+  drawBakerFoot(now);
   ctx.lineWidth = 3;
   if (now > blinkAt + 165) blinkAt = now + 2000 + Math.random()*3500;
   if (now >= blinkAt || now-bin.hit < 470) {
@@ -237,13 +299,34 @@ function drawDandelion(now) {
   const t = (now-hit)/340;
   const reach = t<1 ? Math.sin(t*Math.PI) : 0;
   const head = x + 3*Math.sin(now/500) + (player.x-x)*reach;
-  const top = y-32-24*reach;
-  ctx.lineWidth=2;
-  oval(x-9,y-4,12,4,'#77ac36',0.35);
-  oval(x+8,y-5,13,4,'#95c443',-0.46);
-  ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo(x,y-30,head,top); ctx.stroke();
-  oval(head,top,12+reach*7,10+reach*7,'#ffc822');
-  for (let i=-3;i<=3;i++) oval(head+i*3,top-5,2,7,'#ffea38',i/4,false);
+  const top = y-39-24*reach;
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo(x-3,y-30,head,top);
+  ctx.strokeStyle='#27371e'; ctx.lineWidth=5; ctx.stroke();
+  ctx.strokeStyle='#98bb38'; ctx.lineWidth=2; ctx.stroke();
+  const leaf=new Path2D('M0 0 L6 -5 L5 -2 L13 -7 L12 -3 L21 -8 L19 -4 L31 -2 L21 4 L22 1 L13 6 L14 2 L6 5 Z');
+  for (const side of [-1,1]) for (const angle of [0.85,0.18,-0.16]) {
+    ctx.save(); ctx.translate(x,y); ctx.scale(side,1); ctx.rotate(-angle);
+    ctx.fillStyle=angle>0.5?'#84b732':'#55962b'; ctx.strokeStyle='#23331b';
+    ctx.lineWidth=1.6; ctx.fill(leaf); ctx.stroke(leaf); ctx.restore();
+  }
+  ctx.translate(head,top); ctx.scale(1+reach*0.45,0.82+reach*0.35);
+  ctx.strokeStyle='#462913'; ctx.lineWidth=2;
+  oval(0,0,15,14,'#f49b14');
+  for (let i=0;i<32;i++) {
+    ctx.rotate(Math.PI/16);
+    const r=16+i%3;
+    ctx.beginPath(); ctx.moveTo(-2,-9); ctx.lineTo(-1,-r); ctx.lineTo(1,-r+1); ctx.lineTo(2,-9);
+    ctx.lineWidth=1; ctx.strokeStyle='#77420c'; ctx.stroke();
+    ctx.fillStyle=i%2?'#ffde20':'#ffb900'; ctx.fill();
+    oval(0,-7,1.3,5,'#fff261',0,false);
+  }
+  for (let i=0;i<18;i++) {
+    ctx.rotate(Math.PI/9);
+    oval(0,-4,1.3,4+i%3,i%2?'#ffcd08':'#ffaf00',0,false);
+  }
+  ctx.restore();
   if (reach>0.8) sprite(5,head,top+40,95);
 }
 
@@ -274,7 +357,10 @@ function draw(now) {
   if (dx || dy) pointer = null;
   if (pointer) {
     dx = pointer.x-player.x; dy = pointer.y-player.y;
-    if (Math.hypot(dx,dy)<10) { pointer=null; dx=dy=0; }
+    if (Math.hypot(dx,dy)<10) {
+      if (pointer.face) player.face=pointer.face;
+      pointer=null; dx=dy=0;
+    }
   }
   const stunned = now < player.stunnedUntil;
   const walking = (dx || dy) && now > punchUntil && !stunned;
@@ -282,14 +368,14 @@ function draw(now) {
     const step = dt*365/Math.hypot(dx,dy);
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
     const x = clamp(player.x+dx*step,30,1642);
-    const minY = room==='wursthausen' && x<610 && player.y<540 ? 465 : 395;
+    const minY = room==='markt' && x<610 && player.y<540 ? 465 : 395;
     const y = clamp(player.y+dy*step,minY,922);
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
     const exit = rooms[room].exits.find(e => e.reached(player.x,player.y));
     if (exit) { location.hash=exit.to; return; }
   }
-  if (room !== 'wursthausen') {
+  if (room !== 'markt') {
     drawRoom(now,walking);
     frame=requestAnimationFrame(draw);
     return;
@@ -335,8 +421,8 @@ function draw(now) {
     }
   }
   drawForeground();
-  drawHitFeedback(now);
   drawExits();
+  drawHitFeedback(now);
   frame=requestAnimationFrame(draw);
 }
 
@@ -346,10 +432,18 @@ function drawHitFeedback(now) {
     ctx.font='bold 30px system-ui';
     const width=ctx.measureText(speech.text).width+44;
     const x=clamp(speech.x, width/2+12,1660-width/2);
+    // Reserve room for both the exit button and its nearby destination label.
+    let y=speech.y;
+    if (room==='markt') {
+      for (const exit of rooms.markt.exits) {
+        if (Math.abs(x-exit.x)<width/2+120 && y>exit.y-75 && y<exit.y+98)
+          y=exit.y-80;
+      }
+    }
     ctx.lineWidth=4;
-    ctx.beginPath(); ctx.roundRect(x-width/2,speech.y-64,width,62,28);
+    ctx.beginPath(); ctx.roundRect(x-width/2,y-64,width,62,28);
     ctx.fillStyle='#fffcf0'; ctx.fill(); ctx.stroke();
     ctx.fillStyle='#30162b'; ctx.textAlign='center';
-    ctx.fillText(speech.text,x,speech.y-23);
+    ctx.fillText(speech.text,x,y-23);
   }
 }
