@@ -48,46 +48,57 @@ const gameAudio = {
   hit: playHit,
 };
 
-// Local file previews cannot reliably route media through Web Audio.
+// Relative to the unchanged slap. Trim longer and sharper reactions more.
+const effectDb = {
+  lettuce: -6, engine: -8, vendor: -10, baker: -9, pigeon: -9,
+  water: -6, tin: -3, mail: -12, flower: -11, burst: -9,
+};
 const soundSlider = document.querySelector('#sound');
 function effect(name) {
   const clip = new Audio(gameAsset('game/' + name + '.mp3'));
+  const gain = 10 ** ((effectDb[name] ?? 0) / 20);
+  // Local file previews cannot reliably route media through Web Audio.
   if (location.protocol === 'file:') {
-    const sync = () => { clip.volume = soundSlider.valueAsNumber / 100; };
+    const sync = () => { clip.volume = gain * soundSlider.valueAsNumber / 100; };
     soundSlider.addEventListener('input', sync);
     sync();
   } else {
     const bus = gameAudio.sound();
-    bus.context.createMediaElementSource(clip).connect(bus);
+    const trim = bus.context.createGain();
+    trim.gain.value = gain;
+    bus.context.createMediaElementSource(clip).connect(trim).connect(bus);
   }
   return clip;
 }
 
-let slap, reactions, lastReaction, reactionTimer;
-function playHit() {
+const effects = new Map();
+let activeReaction, reactionTimer;
+function playHit(name) {
   if (!soundSlider.valueAsNumber) return;
-  slap ??= effect('slap');
-  reactions ??= ['giggle', 'chuckle', 'laugh'].map(effect);
+  for (const key of ['slap', name]) {
+    if (!effects.has(key)) effects.set(key, effect(key));
+  }
+  const slap = effects.get('slap');
   audioContext?.resume();
   slap.currentTime = 0;
   slap.play().catch(console.warn);
-  if (reactionTimer || (lastReaction && !lastReaction.paused)) return;
-
-  const choices = reactions.filter(clip => clip !== lastReaction);
+  clearTimeout(reactionTimer);
+  activeReaction?.pause();
   reactionTimer = setTimeout(() => {
-    reactionTimer = null;
     if (!soundSlider.valueAsNumber) return;
-    lastReaction = choices[Math.floor(Math.random() * choices.length)];
-    lastReaction.currentTime = 0;
-    lastReaction.play().catch(console.warn);
-  }, 180 + Math.random() * 140);
+    activeReaction = effects.get(name);
+    activeReaction.currentTime = 0;
+    activeReaction.play().catch(console.warn);
+  }, 100);
 }
 
-document.querySelector('#test-hit').onclick = playHit;
+const samples = ['lettuce','engine','vendor','baker','pigeon','water','tin','mail','flower','burst'];
+let sampleIndex = 0;
+document.querySelector('#test-hit').onclick = () => playHit(samples[sampleIndex++ % samples.length]);
 settings.addEventListener('close', () => {
   clearTimeout(reactionTimer);
   reactionTimer = null;
-  lastReaction?.pause();
+  activeReaction?.pause();
 });
 
 try {
