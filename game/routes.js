@@ -39,9 +39,9 @@ function picture(name) {
   }
   return pictures.get(name);
 }
-let dialogue, babyClip, babyTime = -Infinity;
+const forestChat = document.querySelector('#forest-chat');
+let chatTimeout, babyClip, babyTime = -Infinity;
 function prepareRoom() {
-  dialogue = null;
   babyClip?.pause();
   const forest = room === 'wald';
   if (rooms[room].art) picture(rooms[room].art);
@@ -106,7 +106,7 @@ function interactAt(x,y) {
   const exit=rooms[room].exits.find(e=>Math.hypot(x-e.x,y-e.y)<48);
   if (exit) { location.hash=exit.to; return true; }
   if (room!=='wald') return false;
-  if (Math.hypot(x-840,y-568)<86) { babyTalk(); return true; }
+  if (Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
   if ((x>190 && x<345 && y>170 && y<580) ||
       (x>440 && x<765 && y>200 && y<620)) {
     talkToForest(x);
@@ -125,36 +125,159 @@ function babyTalk() {
   babyClip.currentTime=0;
   babyClip.play().catch(console.warn);
 }
-function talkToForest(x) {
-  if (x>=760) { babyTalk(); return; }
-  const hank=x<400;
-  dialogue={ x:hank?320:640, text:hank?'Hank: „Ich warte, bis der Baum einschläft.“':'„Ich höre dich, Hank.“',
-    until:performance.now()+3200 };
-}
+// Twitch chat, 2025-04-30. Names and messages follow the archived log.
+const chatColors = {
+  olaf_montgomery_jr: '#89eee2',
+  xsleepyhollow95x: '#ffacdc',
+  nationdemon: '#ffcf80',
+};
+const forestLines = [
+  ['Hank', 'olaf_montgomery_jr', 'Der Typ der am Strick baumelt und sich trotzdem noch beschwert muss einfach deutscher sein'],
+  ['Hank', 'olaf_montgomery_jr', 'Hank, wahrscheinlich weil er da hankt'],
+  ['Baum', 'olaf_montgomery_jr', 'Se-ast-ian.... Grandios.'],
+  ['Baum', 'olaf_montgomery_jr', 'Linde de Mol'],
+  ['Hank', 'olaf_montgomery_jr', 'Er trinkt bestimmt gern Hankel trocken'],
+  ['Baum', 'xsleepyhollow95x', 'seastian macht gerade Astralprojektion :D'],
+  ['Baum', 'olaf_montgomery_jr', 'Er kann bestimmt sehr gut Wurzeln berechnen'],
+  ['Baum', 'olaf_montgomery_jr', 'Ge-scheit-ert?'],
+  ['Baum', 'xsleepyhollow95x', 'Sozusagen ein Akt der Höflichkeit :D'],
+  ['Baum', 'xsleepyhollow95x', 'oder ein Ast'],
+  ['Hank', 'olaf_montgomery_jr', 'Das hat ihn jetzt gekr-hankt'],
+  ['Hank', 'nationdemon', 'Hank hängt rum ...'],
+  ['Hank', 'olaf_montgomery_jr', 'Vielleicht muss er gesp-hankt werden'],
+  ['Hank', 'olaf_montgomery_jr', 'Vielleicht musst du ihm ein Gesch-hank machen'],
+  ['Hank', 'nationdemon', 'tHank you very much'],
+  ['Baum', 'olaf_montgomery_jr', 'Du kannst ihm das Harz von se-ast-ian geben'],
+  ['Baum', 'olaf_montgomery_jr', 'Se-ast-ian lebt bestimmt von Harz vier'],
+  ['Baum', 'nationdemon', 'Harzlichen Glückwunsch, da brauchste aber lange, bist Du Dir da was abgeZWEIGt hast. ..'],
+];
+const toggleChat = document.querySelector('#toggle-chat');
+let pendingLines = [];
+let chatEnabled = true;
 
-function drawSpider(now) {
-  const bounce=Math.max(0,1-(now-babyTime)/600);
-  const y=568+Math.sin(now/620)*7-bounce*Math.abs(Math.sin(now/65))*34;
-  ctx.save();
-  ctx.translate(840,y);
-  ctx.strokeStyle='#ccc'; ctx.lineWidth=1.6;
-  ctx.beginPath(); ctx.moveTo(0,-y+195); ctx.lineTo(0,-25); ctx.stroke();
-  ctx.lineWidth=4;
-  ctx.strokeStyle='#100f13';
-  for(const side of [-1,1]) {
-    for(let i=0;i<4;i++) {
-      ctx.beginPath(); ctx.moveTo(side*19,12);
-      ctx.lineTo(side*(34+i*9),-8-i*8);
-      ctx.lineTo(side*(46+i*10),32-i*4+Math.sin(now/110+i)*5);
-      ctx.strokeStyle='#e2dedd'; ctx.lineWidth=7; ctx.stroke();
-      ctx.strokeStyle='#100f13'; ctx.lineWidth=4; ctx.stroke();
+function updateChat() {
+  clearTimeout(chatTimeout);
+  toggleChat.hidden = room !== 'wald';
+  toggleChat.setAttribute('aria-pressed', String(chatEnabled));
+  forestChat.hidden = toggleChat.hidden || !chatEnabled;
+  if (!forestChat.hidden) chatTimeout = setTimeout(() => postChat(), 700);
+}
+toggleChat.onclick = () => {
+  chatEnabled = !chatEnabled;
+  updateChat();
+  canvas.focus({preventScroll:true});
+};
+
+function postChat(topic) {
+  clearTimeout(chatTimeout);
+  if (!pendingLines.length) pendingLines = [...forestLines];
+  const index = topic ? pendingLines.findIndex(line => line[0] === topic) : 0;
+  // Manual requests can finish one thread before the other.
+  if (index < 0) {
+    pendingLines.push(...forestLines.filter(line => line[0] === topic));
+    return postChat(topic);
+  }
+  const [[,name,text]] = pendingLines.splice(index,1);
+  const message = document.createElement('div');
+  const author = document.createElement('strong');
+  author.style.color = chatColors[name];
+  author.textContent = name + ': ';
+  message.append(author,text);
+  forestChat.append(message);
+  const rise = message.offsetHeight + parseFloat(getComputedStyle(forestChat).rowGap);
+  while (forestChat.childElementCount > 1 &&
+         (forestChat.childElementCount > 5 || forestChat.firstElementChild.offsetTop < 0)) {
+    forestChat.firstElementChild.remove();
+  }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const row of forestChat.children) {
+      row.animate([{ transform: 'translateY(' + rise + 'px)' }, { transform: 'none' }],
+        {duration: 300, easing: 'ease-out'});
     }
   }
-  oval(0,0,35,34,'#5b5860');
-  oval(0,2,29,28,'#faf9ef');
-  oval(clamp((player.x-840)/60,-8,8),5,16+bounce*5,17+bounce*5,'#18161d');
-  oval(-2,-4,6,6,'white',0,false);
-  oval(8,10,3,3,'white',0,false);
+  chatTimeout = setTimeout(() => postChat(), 1650 + text.length*39 + Math.random()*800);
+}
+
+function talkToForest(x) {
+  if (x>=760) { babyTalk(); return; }
+  chatEnabled = true;
+  updateChat();
+  postChat(x<400 ? 'Hank' : 'Baum');
+}
+
+const spider = {x: 895, y: 430, scale: 0.45};
+function drawSpider(now) {
+  const age = now-babyTime;
+  const bounce = Math.max(0,1-age/750);
+  const hop = bounce ? bounce*Math.abs(Math.sin(age/105)) : 0;
+  spider.x = 895+Math.sin(now/1230)*10*spider.scale;
+  spider.y = 430+(Math.sin(now/760)*7-hop*46)*spider.scale;
+  ctx.save();
+  ctx.strokeStyle='#ddd'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(896,230); ctx.lineTo(spider.x,spider.y-42*spider.scale); ctx.stroke();
+  ctx.translate(spider.x,spider.y);
+  ctx.scale(spider.scale,spider.scale);
+  ctx.rotate(Math.sin(now/1230)*0.065+hop*0.14);
+  ctx.lineJoin='round';
+  for(const side of [-1,1]) {
+    for(let i=0;i<4;i++) {
+      const tilt=Math.sin(now/420+i*1.7+side)*4+hop*18;
+      const knee=side*(43+i*11);
+      ctx.beginPath(); ctx.moveTo(side*27,22);
+      ctx.quadraticCurveTo(side*41,18,knee,-12-i*13-tilt);
+      ctx.quadraticCurveTo(knee+side*22,-17,knee+side*10,66-i*7+tilt);
+      ctx.strokeStyle='#ddd9'; ctx.lineWidth=7-i*0.5; ctx.stroke();
+      ctx.strokeStyle='#0b0a0e'; ctx.lineWidth=5-i*0.5; ctx.stroke();
+    }
+  }
+  ctx.lineWidth=3;
+  const fur=ctx.createRadialGradient(-12,-34,3,0,-12,64);
+  fur.addColorStop(0,'#fff'); fur.addColorStop(0.54,'#aba8af'); fur.addColorStop(1,'#27252e');
+  oval(0,-3,47,51,fur);
+  // Soft tufts catch the moonlight above the eye.
+  for (let i=-3;i<=3;i++) oval(i*9,-44+i*i,9,10,fur,i/6,false);
+  const blink=Math.max(0,1-Math.abs(now%4760-3810)/105);
+  ctx.translate(0,4);
+  ctx.scale(1,1-blink*0.96);
+  const pearl=ctx.createRadialGradient(-5,-6,16,0,0,43);
+  pearl.addColorStop(0,'white'); pearl.addColorStop(0.72,'#f3f2ef'); pearl.addColorStop(1,'#86858c');
+  oval(0,0,41,41,pearl);
+  ctx.translate(clamp((player.x-spider.x)/31,-9,9),5-hop*5);
+  const radius=23+4*bounce;
+  oval(0,0,radius,radius,'#07060a',0,false);
+  oval(-8,-10,7,6,'white',-0.5,false);
+  oval(10,8,3.8,3.8,'white',0,false);
+  oval(4,14,1.8,1.8,'#fff',0,false);
+  ctx.restore();
+}
+
+// Paint soft ribbons once. Only their position and opacity change each frame.
+function mistRibbon(phase) {
+  const layer=document.createElement('canvas');
+  layer.width=2100; layer.height=220;
+  const g=layer.getContext('2d');
+  for(let i=0;i<68;i++) {
+    g.save();
+    g.translate(i*32,110+22*Math.sin(i/4+phase)+12*Math.cos(i*1.6));
+    g.rotate(Math.sin(i+phase)*0.09);
+    g.scale(100+34*Math.cos(i),26+14*Math.sin(i*2+phase));
+    const fade=g.createRadialGradient(0,0,0,0,0,1);
+    fade.addColorStop(0,'rgba(230,232,238,0.22)');
+    fade.addColorStop(1,'rgba(230,232,238,0)');
+    g.fillStyle=fade;
+    g.fillRect(-1,-1,2,2);
+    g.restore();
+  }
+  return layer;
+}
+let mist;
+function drawMist(now) {
+  mist ??= [mistRibbon(0),mistRibbon(3)];
+  ctx.save();
+  ctx.globalAlpha=0.36+Math.sin(now/5100)*0.08;
+  ctx.drawImage(mist[0],-210+145*Math.sin(now/9700),300+7*Math.sin(now/4500));
+  ctx.globalAlpha=0.29+Math.cos(now/6300)*0.06;
+  ctx.drawImage(mist[1],-210-155*Math.sin(now/12000),450+10*Math.cos(now/5300));
   ctx.restore();
 }
 
@@ -165,6 +288,7 @@ function drawRoom(now,walking) {
   const pose=walking ? [0,1,0,2][Math.floor(now/115)%4] : 0;
   const {x,y,face}=player;
   if (room==='wald') {
+    drawMist(now);
     for(let i=0;i<38;i++) {
       const light=0.36+Math.sin(now/700+i)*0.28;
       oval((i*347+now/65)%1672,360+i*13+Math.sin(now/1200+i)*16,2,2,'rgba(255,255,255,'+light+')',0,false);
@@ -176,12 +300,6 @@ function drawRoom(now,walking) {
     ctx.save(); ctx.translate(x,y); ctx.scale(-face,1);
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*0.45,-size*0.974,size,size);
     ctx.restore();
-    if (dialogue?.until>now) {
-      ctx.font='bold 29px Georgia'; ctx.textAlign='center'; ctx.lineWidth=7;
-      ctx.strokeStyle='black'; ctx.fillStyle='white';
-      const tx=Math.max(370,dialogue.x);
-      ctx.strokeText(dialogue.text,tx,140); ctx.fillText(dialogue.text,tx,140);
-    }
   } else {
     oval(x,y,46,9,'#55253b44',0,false);
     sprite(now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face,now<punchUntil?0.32:0.46);

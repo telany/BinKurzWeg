@@ -6,7 +6,7 @@
 <title>Bin kurz weg</title>
 <script>
   // Only published builds have a release ID. Local files work offline.
-  const release = 'f089951642c18d3de03ecb1bd1a773ca4b7ba3e8';
+  const release = '10df17da953531e0981977588e0ebaa75f19cc31';
   function gameAsset(path) {
     return release ? path + '?v=' + release : path;
   }
@@ -27,12 +27,12 @@
     check();
   }
 </script>
-<link rel="stylesheet" href="game/title.css?v=f089951642c18d3de03ecb1bd1a773ca4b7ba3e8">
-<script defer src="game/title.js?v=f089951642c18d3de03ecb1bd1a773ca4b7ba3e8"></script>
-<script defer src="game/routes.js?v=f089951642c18d3de03ecb1bd1a773ca4b7ba3e8"></script>
-<script defer src="game/market.js?v=f089951642c18d3de03ecb1bd1a773ca4b7ba3e8"></script>
+<link rel="stylesheet" href="game/title.css?v=10df17da953531e0981977588e0ebaa75f19cc31">
+<script defer src="game/title.js?v=10df17da953531e0981977588e0ebaa75f19cc31"></script>
+<script defer src="game/routes.js?v=10df17da953531e0981977588e0ebaa75f19cc31"></script>
+<script defer src="game/market.js?v=10df17da953531e0981977588e0ebaa75f19cc31"></script>
 <main aria-label="Bin kurz weg">
-  <img src="game/title.png?v=f089951642c18d3de03ecb1bd1a773ca4b7ba3e8" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
+  <img src="game/title.png?v=10df17da953531e0981977588e0ebaa75f19cc31" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
   <nav aria-label="Startmenü">
     <button id="start">Eintauchen</button>
     <button id="settings">Einstellungen</button>
@@ -48,9 +48,11 @@
   </section>
 </main>
 <section id="market" hidden aria-label="Wursthausen">
+  <aside id="forest-chat" hidden role="log" aria-label="Waldchat" aria-live="off"></aside>
   <canvas width="1672" height="941" tabindex="0" aria-label="Marktplatz. Mit Pfeiltasten oder WASD laufen, mit Leertaste schlagen."></canvas>
   <div class="controls">
     <button id="leave">Menü</button>
+    <button id="toggle-chat" hidden aria-pressed="true">Chat</button>
     <span>WASD / Pfeile · Zum Laufen ziehen</span>
     <button id="punch">Schlagen · Leertaste</button>
   </div>

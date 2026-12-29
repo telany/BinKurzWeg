@@ -59,6 +59,8 @@ function openMarket() {
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
   market.hidden = !room;
+  forestChat.replaceChildren();
+  updateChat();
   document.querySelector('main').hidden = !market.hidden;
   if (market.hidden) return;
   const [x,y,face] = rooms[room].entries[from] || rooms[room].start;

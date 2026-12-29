@@ -54,7 +54,35 @@ p, h1 { margin: 0 0 .7em }
 .caption button, dialog button { background: #ff5597; color: #081822; font-weight: bold }
 dialog::backdrop { background: #020910bf }
 dialog button { display: block; margin-top: 1em }
-#market { width: min(100%, calc((100dvh - 54px) * 1.7768)); user-select: none }
+#market { position: relative; width: min(100%, calc((100dvh - 54px) * 1.7768)); user-select: none }
+#forest-chat {
+  position: absolute;
+  right: 2%;
+  bottom: 55%;
+  width: 33%;
+  max-height: 43%;
+  overflow: hidden;
+  color: #fff;
+  font: 550 clamp(13px, min(1.38vw, 2.45dvh), 23px)/1.32 system-ui, sans-serif;
+  pointer-events: none;
+}
+#forest-chat:not([hidden]) { display: flex; flex-direction: column; justify-content: flex-end; gap: .22em }
+#forest-chat div {
+  background: linear-gradient(100deg, #0d0b12e8, #121019bd);
+  padding: .38em .65em;
+  border-radius: .45em;
+  overflow-wrap: anywhere;
+  flex: none;
+}
+#forest-chat strong { font-weight: 800 }
+#toggle-chat[aria-pressed="false"] { background: #33434e; color: white }
+@media (max-width: 650px) and (orientation: portrait) {
+  #forest-chat { top: 102%; bottom: auto; width: 96%; height: 23dvh; max-height: none; font-size: 14px }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #forest-chat { width: 40%; font-size: 12px }
+  .controls span { display: none }
+}
 #market canvas { display: block; width: 100%; touch-action: none; outline: none }
 .controls { display: flex; align-items: center; justify-content: space-between; font-size: clamp(.8rem, 1.5vw, 1rem); height: 54px }
 .controls button { background: #ffe4a3; color: #281425; font-weight: bold; touch-action: manipulation }
