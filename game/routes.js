@@ -55,6 +55,10 @@ function picture(name) {
 }
 const forestChat = document.querySelector('#forest-chat');
 let chatTimeout, babyClip, babyTime = -Infinity;
+function canPunch() {
+  return ['markt','gasse','lieferhof','obstgarten'].includes(room);
+}
+
 function prepareRoom(from) {
   babyClip?.pause();
   const forest = room === 'wald';
@@ -72,7 +76,10 @@ function prepareRoom(from) {
   market.setAttribute('aria-label',rooms[room].name);
   const action = escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
   document.querySelector('#punch').textContent = action + ' · Leertaste';
-  canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. Leertaste zum ' + action);
+  canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. ' +
+    (canPunch() ? 'Doppelklick oder Leertaste zum Schlagen' : 'Leertaste zum ' + action));
+  document.querySelector('.controls span').textContent='WASD / Pfeile · Zum Laufen ziehen' +
+    (canPunch() ? ' · Doppelklick zum Schlagen' : '');
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
 
@@ -366,7 +373,7 @@ function drawOrchard(now,pose) {
   const drawPlayer=()=>{
     const {x,y,face}=player;
     oval(x,y,46,9,'#55253b44',0,false);
-    sprite(now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face,now<punchUntil?0.32:0.46);
+    drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
   };
   if (player.y<mower.y) drawPlayer();
   for (const f of flowers) {
@@ -622,7 +629,7 @@ function drawRoom(now,walking) {
   } else {
     if (room==='gasse') drawLaneBins(now,bg);
     oval(x,y,46,9,'#55253b44',0,false);
-    sprite(now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face,now<punchUntil?0.32:0.46);
+    drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
     if (room==='gasse') drawHitFeedback(now);
   }
   drawExits();

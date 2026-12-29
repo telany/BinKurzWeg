@@ -53,6 +53,7 @@ function nextLine(target) {
   return line;
 }
 let frame, previous, pointer, punchUntil = 0, flash, speech;
+let lastAction=0;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 function openMarket() {
@@ -81,6 +82,7 @@ function openMarket() {
   menu.hidden = false;
   canvas.focus({preventScroll: true});
   previous = performance.now();
+  lastAction=previous;
   speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611,
     until: !from && room==='markt' ? previous + 5500 : 0 };
   frame = requestAnimationFrame(draw);
@@ -120,6 +122,13 @@ canvas.onpointerdown = e => {
 };
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
 canvas.onpointercancel = () => { pointer = null; };
+canvas.ondblclick = e => {
+  if (e.button!==0 || !canPunch()) return;
+  const box=canvas.getBoundingClientRect();
+  const dx=(e.clientX-box.left)*canvas.width/box.width-player.x;
+  if (Math.abs(dx)>10 && performance.now()>=player.stunnedUntil) player.face=Math.sign(dx);
+  punch();
+};
 
 function punch() {
   const now = performance.now();
@@ -221,6 +230,59 @@ function sprite(index,x,y,size,face=1,anchor=0.5) {
   if (!cast.naturalWidth) return;
   ctx.save(); ctx.translate(x,y); ctx.scale(face,1);
   ctx.drawImage(cast,index%3*512,index>=3?512:0,512,512,-size*anchor,-size*0.93,size,size);
+  ctx.restore();
+}
+
+// Only the four rooms with the yellow Tanya use this sprite sheet.
+function drawCartoonTanya(now,pose,x,y,size,face) {
+  const idle=now-lastAction;
+  const phase=(idle-8000)%17000;
+  const scrape=phase>=0 && phase<1440;
+  const stare=phase>=7300 && phase<9900;
+  if (pose || (!scrape && !stare) || !cast.naturalWidth) {
+    sprite(pose,x,y,size,face,pose===3 ? 0.32 : 0.46);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(face*size/512,size/512);
+  ctx.translate(-512*0.46,-512*0.93);
+  if (scrape) {
+    const step=(phase%480)/480;
+    const swing=Math.sin(step*Math.PI);
+    const leg=new Path2D('M232 370 L267 370 L268 390 L320 401 L320 485 L232 485 Z');
+    const still=new Path2D(leg);
+    still.rect(0,0,512,512);
+    ctx.save(); ctx.clip(still,'evenodd');
+    ctx.drawImage(cast,0,0,512,512,0,0,512,512);
+    ctx.restore();
+    oval(251,370,13,10,'#61454a',0,false);
+    ctx.save();
+    ctx.translate(251,370);
+    ctx.rotate(-0.41*swing);
+    ctx.translate(-251,-370);
+    ctx.clip(leg);
+    ctx.drawImage(cast,0,0,512,512,0,0,512,512);
+    ctx.restore();
+    if (step>0.48) {
+      const t=(step-0.48)/0.52;
+      ctx.globalAlpha=1-t;
+      for (let i=0;i<4;i++) oval(316+(45+i*16)*t,469-(i%3+1)*32*t,9+6*t,7,'#c38b54',0,false);
+    }
+  } else {
+    ctx.drawImage(cast,0,0,512,512,0,0,512,512);
+    const open=Math.min(1,(phase-7300)/130,(9900-phase)/160,Math.abs(phase-8890)/90);
+    ctx.strokeStyle='#120e10'; ctx.lineWidth=6; ctx.lineCap='round';
+    for (const eye of [172,367]) {
+      oval(eye,189,39,14,'#ffe600',0,false);
+      oval(eye,188,30,1+20*open,'#fffdf6');
+      oval(eye,188,9,10*open,'#17121c',0,false);
+      if (eye===172) {
+        ctx.beginPath(); ctx.moveTo(143,161-open*8);
+        ctx.quadraticCurveTo(171,149-open*15,199,160-open*6); ctx.stroke();
+      }
+    }
+  }
   ctx.restore();
 }
 const bin = props.find(obj => obj.sound === 'tin');
@@ -326,8 +388,15 @@ function drawVendor(now) {
 const charlie=props.find(obj=>obj.sound==='engine');
 const pigeon=props.find(obj=>obj.sound==='pigeon');
 const birds=[
-  [charlie, new Path2D('M1179 571 Q1177 565 1191 555 Q1190 537 1216 521 Q1231 514 1233 499 L1227 496 Q1240 462 1264 497 L1273 501 L1262 514 Q1287 561 1250 574 L1251 582 L1260 587 L1256 593 L1215 593 L1211 585 L1222 581 L1222 575 L1200 573 Q1181 580 1179 571Z')],
-  [pigeon, new Path2D('M1273 512 L1275 502 L1284 500 Q1297 465 1319 501 L1324 515 Q1360 526 1379 562 L1376 569 L1351 572 L1327 576 L1332 583 L1340 589 L1331 594 L1291 593 L1289 586 L1301 581 L1301 574 Q1264 566 1287 514Z')],
+  [charlie, new Path2D(
+    'M1179 571 Q1177 565 1191 555 Q1190 537 1216 521 Q1230 519 1233 499 ' +
+    'L1228 499 Q1229 497 1235 495 C1239 478 1260 476 1264 494 ' +
+    'L1269 494 L1266 497 Q1271 504 1262 507 Q1267 512 1266 519 ' +
+    'Q1288 561 1250 574 L1251 582 L1260 587 L1256 593 L1215 593 L1211 585 L1222 581 L1222 575 L1200 573 Q1181 580 1179 571Z')],
+  [pigeon, new Path2D(
+    'M1275 512 Q1274 504 1283 501 L1284 496 L1280 495 L1282 492 L1286 493 ' +
+    'C1293 473 1317 482 1320 504 Q1320 515 1326 517 ' +
+    'Q1360 526 1379 562 L1376 569 L1351 572 L1327 576 L1332 583 L1340 589 L1331 594 L1291 593 L1289 586 L1301 581 L1301 574 Q1263 563 1284 527 L1289 515 Q1275 517 1275 512Z')],
 ];
 
 function drawBirds(now) {
@@ -505,6 +574,7 @@ function draw(now) {
   }
   const stunned = now < player.stunnedUntil;
   const walking = (dx || dy) && now > punchUntil && !stunned;
+  if (walking || stunned || now<=punchUntil) lastAction=now;
   if (walking) {
     const step = dt*365/Math.hypot(dx,dy);
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
@@ -540,7 +610,7 @@ function draw(now) {
     if (actor === player) {
       const pose = now < punchUntil ? 3 : walking ? 1+Math.floor(now/125)%2 : 0;
       const size = 94+(player.y-480)*0.077;
-      sprite(pose,player.x+(stunned ? Math.sin(now/34)*5 : 0),player.y,size,player.face,pose===3 ? 0.32 : 0.46);
+      drawCartoonTanya(now,pose,player.x+(stunned ? Math.sin(now/34)*5 : 0),player.y,size,player.face);
       if (stunned) {
         for(let i=0;i<3;i++) {
           const angle=now/140+i*2*Math.PI/3;
