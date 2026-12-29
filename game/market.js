@@ -121,6 +121,10 @@ canvas.onpointerdown = e => {
   const target=pointer;
   pointer=null;
   if (interactAt(target.x,target.y)) return;
+  // Stop at the foot of the stairs when the clicked step is above the walkable area.
+  if (room==='negativ' && target.x>=606 && target.x<=1066 && target.y>537) {
+    target.y=Math.max(target.y,660);
+  }
   pointer=target;
   if (room==='gasse') {
     const bin=nearestBin(pointer.x);

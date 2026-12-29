@@ -498,7 +498,8 @@ function groundsAction(x=player.x,y=500) {
   else if (arguments.length ? x>1286 && x<1418 && y>507 && y<708 : x>1180) topic='sheep';
   else if (x>1180 && y>425) return false;
   else if (y<245) topic='tower';
-  else topic='door';
+  else if (x>=763 && x<=909 && y>=395 && y<=537) topic='door';
+  else return false;
   if (topic==='door') knockTime=performance.now();
   const reply=groundsTopic===topic && speech.until>performance.now();
   if (topic==='sheep' && !reply) {
