@@ -58,6 +58,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
 function openMarket() {
   cancelAnimationFrame(frame);
+  roadTrip.stop();
   keys.clear();
   pointer = null;
   const next = location.hash === '#wursthausen' ? 'markt' : location.hash.slice(1);
@@ -98,6 +99,7 @@ window.addEventListener('keydown', e => {
   if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space'].includes(e.code)) return;
   e.preventDefault();
   if (e.code === 'Space' && !e.repeat) punch();
+  if (room==='provence') roadTrip.startEngine();
   keys.add(e.code);
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -108,6 +110,8 @@ function steer(e) {
     y: (e.clientY - box.top) * canvas.height / box.height };
 }
 canvas.onpointerdown = e => {
+  if (room==='stadt') return;
+  if (room==='provence') roadTrip.startEngine();
   steer(e);
   if (interactAt(pointer.x,pointer.y)) { pointer=null; return; }
   if (room==='gasse') {
@@ -122,7 +126,9 @@ canvas.onpointerdown = e => {
 };
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
 canvas.onpointercancel = () => { pointer = null; };
+canvas.onpointerup = () => { if (room==='provence') pointer=null; };
 canvas.ondblclick = e => {
+  if (room==='provence') { roadTrip.honk(); return; }
   if (e.button!==0 || !canPunch()) return;
   const box=canvas.getBoundingClientRect();
   const dx=(e.clientX-box.left)*canvas.width/box.width-player.x;
@@ -132,6 +138,8 @@ canvas.ondblclick = e => {
 
 function punch() {
   const now = performance.now();
+  if (room==='provence') { roadTrip.honk(); return; }
+  if (room==='stadt') { location.hash='provence'; return; }
   if (room === 'ausbruch') { courtyardAction(); return; }
   if (room === 'negativ') { groundsAction(); return; }
   if (room === 'wald') { babyTalk(); return; }
@@ -564,6 +572,11 @@ function draw(now) {
   const down = (a,b) => Number(keys.has(a)||keys.has(b));
   let dx = down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
   let dy = down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
+  if (room==='provence' || room==='stadt') {
+    roadTrip.draw(dt,dx,dy);
+    frame=requestAnimationFrame(draw);
+    return;
+  }
   if (dx || dy) pointer = null;
   if (pointer) {
     dx = pointer.x-player.x; dy = pointer.y-player.y;

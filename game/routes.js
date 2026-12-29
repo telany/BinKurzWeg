@@ -38,6 +38,12 @@ const rooms = {
       {x:52,y:710,arrow:'←',to:'wald',reached:x=>x<60},
     ],
   },
+  provence: {
+    name:'Unternehmen Ackergold', art:'provence', start:[480,787,1], entries:{}, exits:[],
+  },
+  stadt: {
+    name:'In der Provence – Kirchplatz', art:'town', start:[480,787,1], entries:{}, exits:[],
+  },
   wald: {
     name:'Hanks Wald', art:'forest', start:[1080,818,-1], entries:{},
     exits:[{x:1610,y:706,arrow:'→',to:'obstgarten',reached:x=>x>1595}],
@@ -80,6 +86,7 @@ function prepareRoom(from) {
     (canPunch() ? 'Doppelklick oder Leertaste zum Schlagen' : 'Leertaste zum ' + action));
   document.querySelector('.controls span').textContent='WASD / Pfeile · Zum Laufen ziehen' +
     (canPunch() ? ' · Doppelklick zum Schlagen' : '');
+  roadTrip.prepare();
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
 
@@ -137,6 +144,10 @@ function drawExits() {
 }
 
 function interactAt(x,y) {
+  if (room==='obstgarten' && x>420 && x<645 && y>300 && y<450) {
+    location.hash='provence';
+    return true;
+  }
   const exit=rooms[room].exits.find(e=>Math.hypot(x-e.x,y-e.y)<48);
   if (exit) { location.hash=exit.to; return true; }
   if (room==='ausbruch') return courtyardAction(x,y);

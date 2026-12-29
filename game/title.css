@@ -92,6 +92,10 @@ dialog button { display: block; margin-top: 1em }
 #punch { background: #ff8296 }
 @media (max-width: 600px) {
   .controls span { display: none }
+  .controls:has(#orchard:not([hidden])) button { padding: .6em .55em }
+}
+@media (max-width: 920px) {
+  .controls:has(#orchard:not([hidden])) span { display: none }
 }
 body:has(#market:not([hidden])) { align-items: center; padding: 0 }
 input { accent-color: #ff5597; width: 1.2em; height: 1.2em }
