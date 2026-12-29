@@ -27,8 +27,8 @@ const flowers = [
 const props = [
   [290, 790, 'vendor', 'Nicht auf die Birne!', 'Himbeeren! Frisch vermöbelt!', 'Probieren kostet extra!'],
   [944, 561, 'water', 'Die Wurst hat Durst.', 'Ich bin doch schon nass!', 'Bitte nur Kleingeld einwerfen.'],
-  [1230, 588, 'engine', 'Charlie. P1. Noch Fragen?', 'In England nennen sie mich Charles.', 'Charlé Peugeot, wenn ich bitten darf!', 'Boxenstopp! Zwei frische Flügel!'],
-  [1320, 588, 'pigeon', 'Charlie, das war ein Frühstart!', 'Gurr nicht so blöd!', 'Der fährt. Ich flieg.'],
+  [1230, 588, 'engine', 'Charlie. P1. Noch Fragen?', 'In England nennen sie mich Charles.', 'Charlé Peugeot, wenn ich bitten darf!', 'Ich war nur kurz in der Box!'],
+  [1320, 588, 'pigeon', 'Ich bin nur wegen der Brötchen hier.', 'Gurr nicht so blöd!', 'Der fährt. Ich flieg.'],
   [1440, 587, 'mail', 'Heute keine Post.', 'Empfänger verzogen. Gesicht auch.', 'War das ein Einschreiben mit Rückhand?'],
   [1550, 665, 'tin', 'Besetzt!', 'Ich arbeite im Homeoffice!', 'Mach den Deckel zu, es zieht!'],
   [469, 465, 'baker', 'Noch alle Brötchen im Schrank?', 'Ich geh gleich auf wie Hefeteig!', 'Meine Nase war mal ein Baguette.'],
@@ -225,6 +225,7 @@ function sprite(index,x,y,size,face=1,anchor=0.5) {
 }
 const bin = props.find(obj => obj.sound === 'tin');
 const mailbox = props.find(obj => obj.sound === 'mail');
+const marketVendor = props.find(obj => obj.sound === 'vendor');
 let blinkAt = 2200;
 function drawCat(now) {
   const age=now-marketCat.hit;
@@ -251,21 +252,135 @@ function drawCat(now) {
 
 function drawBakerFoot(now) {
   if (!backdrop.naturalWidth) return;
-  const shoe=new Path2D('M480 452 L495 431 Q501 424 505 433 Q507 440 492 461 L481 456 Z');
   ctx.save();
-  ctx.fillStyle='#ffeca9'; ctx.fill(shoe);
-  ctx.translate(485,451);
-  ctx.rotate(0.33*(1+Math.sin(now/225)));
-  ctx.translate(-485,-451);
-  ctx.clip(shoe);
-  ctx.drawImage(backdrop,0,0,1672,941);
+  // Restore the wall behind the shoe, keeping the planted foot intact.
+  ctx.fillStyle='#ffecaa';
+  ctx.fill(new Path2D('M480 440 L495 427 H508 V455 H493 V461 L488 459 L484 455 Z'));
+  ctx.fillStyle='#e8ca85';
+  ctx.fillRect(489,458,5,3);
+  ctx.strokeStyle='#1b1019';
+  ctx.lineWidth=3;
+  ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(487,457); ctx.lineTo(499,457); ctx.stroke();
+  // Overlap the moving shoe with the trouser cuff at the ankle.
+  ctx.fillStyle='#783047';
+  const cuff=new Path2D('M480 431 L492 443 L486 448 L475 438');
+  ctx.fill(cuff); ctx.stroke(cuff);
+  ctx.translate(489,445);
+  ctx.rotate(0.19*(1+Math.sin(now/225)));
+  const shoe=new Path2D('M-3 1 Q2 -5 8 -13 C12 -18 18 -13 14 -6 L5 7 L3 12 Q2 15 -3 12 Q-6 10 -3 1 Z');
+  ctx.fill(shoe); ctx.stroke(shoe);
   ctx.restore();
+}
+
+function drawVendor(now) {
+  const age=now-marketVendor.hit;
+  const shocked=age<1350;
+  const blink=(now+730)%3950;
+  ctx.save();
+  ctx.strokeStyle='#27151d';
+  ctx.lineWidth=2.4;
+  ctx.lineCap='round';
+  if (shocked || blink<170) {
+    for (const [x,y,angle] of [[269,663,0.12],[383,658,-0.22]]) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(angle);
+      oval(0,0,21,10,'#ffc19d',0,false);
+      if (shocked) {
+        oval(0,0,11,11,'#fffdf4');
+        oval(2,2,3,5,'#251422',0,false);
+      } else {
+        ctx.beginPath(); ctx.moveTo(-14,-2); ctx.quadraticCurveTo(0,5,14,-2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  const phase=now%3650;
+  if (shocked || phase<720) {
+    const wag=shocked ? 0.6+0.32*Math.sin(age/59) : 0.34*Math.sin(phase*Math.PI/360)**2;
+    // Keep the forearm in place and pivot the pointing hand at the wrist.
+    ctx.fillStyle='#ffefa9';
+    ctx.fill(new Path2D('M403 704 L415 696 H447 V716 L430 728 H408 L401 722 Z'));
+    ctx.beginPath();
+    ctx.moveTo(391,706);
+    ctx.save();
+    ctx.translate(404,714);
+    ctx.rotate(-wag);
+    ctx.lineTo(5,-9);
+    ctx.quadraticCurveTo(15,-14,33,-13);
+    ctx.bezierCurveTo(42,-12,40,-4,33,-4);
+    ctx.lineTo(25,-4);
+    ctx.quadraticCurveTo(31,11,17,10);
+    ctx.quadraticCurveTo(10,13,6,9);
+    ctx.restore();
+    ctx.lineTo(394,729);
+    ctx.fillStyle='#ffba96'; ctx.fill(); ctx.stroke();
+    ctx.translate(404,714);
+    ctx.rotate(-wag);
+    ctx.stroke(new Path2D('M25 -4 L19 -6 M17 10 Q21 4 14 2 M6 9 L5 5'));
+  }
+  ctx.restore();
+}
+
+const charlie=props.find(obj=>obj.sound==='engine');
+const pigeon=props.find(obj=>obj.sound==='pigeon');
+const birds=[
+  [charlie, new Path2D('M1179 571 Q1177 565 1191 555 Q1190 537 1216 521 Q1231 514 1233 499 L1227 496 Q1240 462 1264 497 L1273 501 L1262 514 Q1287 561 1250 574 L1251 582 L1260 587 L1256 593 L1215 593 L1211 585 L1222 581 L1222 575 L1200 573 Q1181 580 1179 571Z')],
+  [pigeon, new Path2D('M1273 512 L1275 502 L1284 500 Q1297 465 1319 501 L1324 515 Q1360 526 1379 562 L1376 569 L1351 572 L1327 576 L1332 583 L1340 589 L1331 594 L1291 593 L1289 586 L1301 581 L1301 574 Q1264 566 1287 514Z')],
+];
+
+function drawBirds(now) {
+  if (!backdrop.naturalWidth) return;
+  // The birds are painted into the square. Lay nearby paving under the moving cutouts.
+  ctx.save();
+  ctx.clip(new Path2D('M1176 579 L1176 553 L1203 519 L1222 478 H1320 L1381 550 V597 H1176Z'));
+  ctx.drawImage(backdrop,1160,675,205,119,1176,478,205,119);
+  ctx.restore();
+  for (const [bird,outline] of birds) {
+    const first=bird===charlie;
+    const side=first?1:-1;
+    const age=now-bird.hit;
+    const flight=age<830 ? Math.sin(Math.PI*age/830) : 0;
+    const phase=(now+(first?0:1600))%(first?4100:3350);
+    const peck=!flight && phase<850 ? Math.sin(phase*Math.PI/425)**2 : 0;
+    const {x,y}=bird;
+    oval(x,y+2,46-flight*14,7,'#87462355',0,false);
+    ctx.save();
+    ctx.translate(x-side*peck*23,y-flight*87);
+    ctx.rotate(side*(peck*0.39+0.028*Math.sin(now/280+x)));
+    ctx.translate(-x,-y);
+    ctx.save();
+    ctx.clip(outline);
+    ctx.drawImage(backdrop,0,0,1672,941);
+    ctx.restore();
+    if (flight) {
+      ctx.save();
+      ctx.translate(x,544);
+      ctx.scale(side,1);
+      ctx.rotate(flight*(0.9+0.85*Math.sin(age/34)));
+      ctx.beginPath(); ctx.moveTo(3,5);
+      ctx.bezierCurveTo(-16,28,-50,13,-57,-10);
+      ctx.quadraticCurveTo(-59,-18,-41,-10);
+      ctx.quadraticCurveTo(-45,-25,-28,-14);
+      ctx.quadraticCurveTo(-28,-26,-4,-10);
+      ctx.fillStyle='#e6cada'; ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    if (first) {
+      oval(1249,541,18,14,'#ffda45');
+      ctx.font='900 17px system-ui'; ctx.textAlign='center'; ctx.fillStyle='#321627';
+      ctx.fillText('P1',1249,547);
+    }
+    ctx.restore();
+  }
 }
 
 function street(now) {
   ctx.save();
   drawCat(now);
   drawBakerFoot(now);
+  drawVendor(now);
   ctx.lineWidth = 3;
   if (now > blinkAt + 165) blinkAt = now + 2000 + Math.random()*3500;
   if (now >= blinkAt || now-bin.hit < 470) {
@@ -288,9 +403,7 @@ function street(now) {
     ctx.beginPath(); ctx.moveTo(-24,-15); ctx.lineTo(0,4); ctx.lineTo(24,-15); ctx.stroke();
     ctx.restore();
   }
-  oval(1249,541,18,14,'#ffda45');
-  ctx.font='900 17px system-ui'; ctx.textAlign='center'; ctx.fillStyle='#321627';
-  ctx.fillText('P1',1249,547);
+  drawBirds(now);
   ctx.restore();
 }
 
@@ -328,6 +441,34 @@ function drawDandelion(now) {
   }
   ctx.restore();
   if (reach>0.8) sprite(5,head,top+40,95);
+}
+
+const topHat=new Path2D('M10 -105 L14 -125 L56 -119 L56 -86 L40 -79 L23 -87 L10 -96Z');
+function drawMayor(age,hop) {
+  const {x,y,speed}=mayor;
+  const face=speed<0?-1:1;
+  if (!(age<490)) {
+    sprite(4,x,y+13-hop,147,face);
+    return;
+  }
+  const lift=Math.sin(Math.PI*age/490);
+  const squash=0.28*Math.max(0,1-age/120)+0.19*Math.max(0,1-Math.abs(age-420)/70);
+  ctx.save();
+  ctx.translate(x,y+13-hop);
+  ctx.scale(face,1);
+  ctx.save();
+  ctx.scale(1+squash,1-squash);
+  const body=new Path2D(topHat);
+  body.rect(-80,-150,160,170);
+  ctx.clip(body,'evenodd');
+  sprite(4,0,0,147);
+  ctx.restore();
+  ctx.translate(32+lift*17,-101-lift*42);
+  ctx.rotate(-lift*0.68);
+  ctx.translate(-32,101);
+  ctx.clip(topHat);
+  sprite(4,0,0,147);
+  ctx.restore();
 }
 
 function leaves(now) {
@@ -409,7 +550,7 @@ function draw(now) {
     } else if (actor === mayor) {
       const t = now-mayor.hit;
       const hop = t<420 ? 87*Math.sin(t*Math.PI/420) : 5*Math.abs(Math.sin(now/290));
-      sprite(4,mayor.x,mayor.y+13-hop,147,mayor.speed<0?-1:1);
+      drawMayor(t,hop);
       if (mayor.hits) {
         ctx.font='bold 23px system-ui'; ctx.textAlign='center';
         ctx.lineWidth=6; ctx.strokeStyle='#321627'; ctx.fillStyle='#fff5bd';
