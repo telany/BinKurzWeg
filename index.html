@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07151e">
+<title>Bin kurz weg</title>
+<link rel="stylesheet" href="game/title.css">
+<script defer src="game/title.js"></script>
+<main aria-label="Bin kurz weg">
+  <img src="game/title.png" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
+  <nav aria-label="Startmenü">
+    <button id="start">Eintauchen</button>
+    <button id="settings">Einstellungen</button>
+  </nav>
+  <section id="scene" aria-label="Am Fenster" hidden>
+    <button class="cat" aria-label="Ciri"></button>
+    <button class="moth" aria-label="Motte"></button>
+    <button class="hold" aria-label="Rosa Klettergriff"></button>
+    <div class="caption">
+      <p aria-live="polite"></p>
+      <button id="back">Zum Menü</button>
+    </div>
+  </section>
+</main>
+<dialog aria-labelledby="heading">
+  <form method="dialog">
+    <h1 id="heading">Einstellungen</h1>
+    <label><input type="checkbox" id="hints" checked> Interaktive Stellen markieren</label>
+    <button>Zurück</button>
+  </form>
+</dialog>
+</html>

@@ -1,0 +1,68 @@
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #07151e;
+  color: #fff3da;
+  font: 1.1rem/1.4 system-ui, sans-serif;
+}
+main { position: relative; width: min(100%, 177.68dvh) }
+img { display: block; width: 100%; height: auto }
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: .45rem;
+  padding: .5em .9em;
+}
+button:focus-visible, button:hover { outline: 3px solid #ff4389; background: #ff438920 }
+nav button, #scene > button { position: absolute; font-size: 0 }
+#start { left: 2%; top: 53%; width: 17%; height: 7% }
+#settings { left: 4%; top: 60.5%; width: 14%; height: 5.5% }
+.cat { left: 53%; top: 63%; width: 14%; height: 30% }
+.moth { left: 33%; top: 14%; width: 8%; height: 13% }
+.hold { right: 0; top: 16%; width: 11%; height: 22% }
+.hints #scene > button::after {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #fd327b;
+  box-shadow: 0 0 0 5px #08172799;
+}
+.caption, dialog {
+  background: #081822fa;
+  color: inherit;
+  border: 1px solid #ffe4c555;
+  border-radius: 1rem;
+  padding: 1.2em;
+}
+.caption {
+  position: absolute;
+  left: 1%; top: 51%; width: 35%;
+  font-size: clamp(.85rem, min(1.65vw, 2.93dvh), 2rem);
+}
+p, h1 { margin: 0 0 .7em }
+.caption button, dialog button { background: #ff5597; color: #081822; font-weight: bold }
+dialog::backdrop { background: #020910bf }
+dialog button { display: block; margin-top: 1em }
+input { accent-color: #ff5597; width: 1.2em; height: 1.2em }
+@media (max-aspect-ratio: 6/5), (max-width: 700px) {
+  main { width: 100% }
+  nav:not([hidden]) { display: grid; padding: 1em; gap: .5em }
+  nav #start, nav #settings { position: static; width: 100%; height: auto; font-size: 1.2rem }
+  #start { background: #ff5597; color: #081822; font-weight: bold }
+  .caption { position: static; width: 100%; font-size: 1rem }
+  #scene > button { min-width: 32px; min-height: 32px }
+  main { aspect-ratio: 1672/941 }
+  nav, #scene .caption { position: absolute; top: 100%; left: 0; width: 100% }
+  body { align-items: start; padding-bottom: 12rem }
+}
