@@ -179,6 +179,7 @@ const forestLines = [
   ['olaf_montgomery_jr', 'Se-ast-ian.... Grandios.'],
   ['olaf_montgomery_jr', 'Linde de Mol'],
   ['olaf_montgomery_jr', 'Er trinkt bestimmt gern Hankel trocken'],
+  ['olaf_montgomery_jr', 'Übers Harz.... Junge'],
   ['xsleepyhollow95x', 'seastian macht gerade Astralprojektion :D'],
   ['olaf_montgomery_jr', 'Er kann bestimmt sehr gut Wurzeln berechnen'],
   ['olaf_montgomery_jr', 'Ge-scheit-ert?'],
