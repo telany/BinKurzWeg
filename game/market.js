@@ -95,6 +95,11 @@ document.querySelector('#punch').onclick = () => { punch(); canvas.focus(); };
 window.addEventListener('keydown', e => {
   if (market.hidden) return;
   if (e.code === 'Escape') location.hash = '';
+  if (room==='ausbruch' && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    if (!e.repeat) courtyardAction();
+    return;
+  }
   if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
   if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space'].includes(e.code)) return;
   e.preventDefault();

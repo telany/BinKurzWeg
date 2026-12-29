@@ -75,17 +75,21 @@ function prepareRoom(from) {
   if (escapeRoom) picture('duo');
   if (room==='ausbruch' && from!=='negativ') {
     washStarted=null;
+    keyVisible=false;
     hasKey=false;
   }
-  if (room==='negativ') hasKey=true;
-  if (room==='negativ') groundsTopic='';
+  if (room==='negativ') {
+    keyVisible=false;
+    hasKey=true;
+    groundsTopic='';
+  }
   market.setAttribute('aria-label',rooms[room].name);
   const action = escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
   document.querySelector('#punch').textContent = action + ' · Leertaste';
   canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. ' +
     (canPunch() ? 'Doppelklick oder Leertaste zum Schlagen' : 'Leertaste zum ' + action));
   document.querySelector('.controls span').textContent='WASD / Pfeile · Zum Laufen ziehen' +
-    (canPunch() ? ' · Doppelklick zum Schlagen' : '');
+    (canPunch() ? ' · Doppelklick zum Schlagen' : room==='ausbruch' ? ' · E zum Untersuchen' : '');
   roadTrip.prepare();
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
@@ -405,23 +409,31 @@ function drawOrchard(now,pose) {
   drawHitFeedback(now);
 }
 
-let washStarted=null, hasKey=false;
+let washStarted=null, keyVisible=false, hasKey=false;
+const washDuration=1850;
 
 function courtyardSay(text) {
   speech={text,x:836,y:126,until:performance.now()+3600};
 }
 
 function courtyardAction(x=player.x,y=500) {
-  if (arguments.length && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
+  if (keyVisible && (!arguments.length || Math.hypot(x-268,y-535)<85)) {
+    keyVisible=false;
+    hasKey=true;
+    document.querySelector('#punch').textContent='Untersuchen · Leertaste';
+    courtyardSay('Tanya: Schlüssel eingesteckt! Jetzt zur Tür rechts.');
+  } else if (arguments.length && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
     courtyardSay(hasKey ? 'Lany: Probier den Schlüssel. Ich bleib hier unterm Arm.'
       : 'Lany: Die Socke in der Maschine klingt verdächtig metallisch.');
   } else if (x<405 && y>365 && y<730) {
     if (washStarted===null) washStarted=performance.now();
-    courtyardSay(hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
+    courtyardSay(keyVisible ? 'Lany: Klick auf den Schlüssel oder drück E!'
+      : hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
       : 'Tanya: Seit wann klappern Socken?');
   } else if (x>1130 && y>275 && y<695) {
     if (hasKey) location.hash='negativ';
-    else courtyardSay('Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
+    else courtyardSay(keyVisible ? 'Lany: Der Schlüssel steckt noch in der Maschine!'
+      : 'Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
   } else if (y>150 && y<330 && x>185 && x<610) {
     courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?');
   } else if (y>350 && y<630) {
@@ -434,7 +446,7 @@ function courtyardAction(x=player.x,y=500) {
 }
 
 function drawCourtyard(now,bg) {
-  const t=(now-washStarted)/1850;
+  const t=(now-washStarted)/washDuration;
   if (washStarted!==null && t<1) {
     ctx.save();
     ctx.translate(267,546);
@@ -442,9 +454,10 @@ function drawCourtyard(now,bg) {
     ctx.rotate(6*Math.PI*t*t*(3-2*t));
     ctx.drawImage(bg,-267,-546,1672,941);
     ctx.restore();
-  } else if (washStarted!==null) {
-    if (!hasKey) {
-      hasKey=true;
+  } else if (washStarted!==null && !hasKey) {
+    if (!keyVisible) {
+      keyVisible=true;
+      document.querySelector('#punch').textContent='Schlüssel nehmen · E';
       courtyardSay('Tanya: Ein Schlüssel! Der ist ja eingelaufen.');
     }
     ctx.save();
