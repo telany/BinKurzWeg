@@ -118,7 +118,10 @@ canvas.onpointerdown = e => {
   if (room==='stadt') return;
   if (room==='provence') roadTrip.startEngine();
   steer(e);
-  if (interactAt(pointer.x,pointer.y)) { pointer=null; return; }
+  const target=pointer;
+  pointer=null;
+  if (interactAt(target.x,target.y)) return;
+  pointer=target;
   if (room==='gasse') {
     const bin=nearestBin(pointer.x);
     if (Math.abs(pointer.x-bin.x)<52 && pointer.y>(bin===raccoon?350:395) && pointer.y<515) {
@@ -583,10 +586,15 @@ function draw(now) {
     return;
   }
   if (dx || dy) pointer = null;
+  if (room==='negativ' && now-kickStart<kickDuration) {
+    dx=dy=0;
+    pointer=null;
+  }
   if (pointer) {
     dx = pointer.x-player.x; dy = pointer.y-player.y;
     if (Math.hypot(dx,dy)<10) {
       if (pointer.face) player.face=pointer.face;
+      pointer.onArrival?.(now);
       pointer=null; dx=dy=0;
     }
   }

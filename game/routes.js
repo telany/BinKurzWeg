@@ -79,6 +79,7 @@ function prepareRoom(from) {
     hasKey=false;
   }
   if (room==='negativ') {
+    kickStart=-Infinity;
     keyVisible=false;
     hasKey=true;
     groundsTopic='';
@@ -474,6 +475,8 @@ function drawCourtyard(now,bg) {
 }
 
 let groundsTopic='', knockTime=-Infinity;
+let kickStart=-Infinity;
+const kickDuration=660, contactTime=300;
 const groundsLines={
   bin:['Tanya: Alles Negative muss weg. Soll ich dich da reinstecken, Einhörnchen?',
     'Lany: Trau dich! Du zuerst!'],
@@ -487,22 +490,122 @@ const groundsLines={
 };
 
 function groundsAction(x=player.x,y=500) {
+  if (performance.now()-kickStart<kickDuration) return true;
   let topic;
   if (arguments.length && Math.abs(x-player.x)<78 && y>player.y-360 && y<player.y-40) topic='lany';
   else if (y>743) return false;
   else if (x<370 && y>455) topic='bin';
-  else if (x>1180 && y>425) topic='sheep';
+  else if (arguments.length ? x>1286 && x<1418 && y>507 && y<708 : x>1180) topic='sheep';
+  else if (x>1180 && y>425) return false;
   else if (y<245) topic='tower';
   else topic='door';
   if (topic==='door') knockTime=performance.now();
   const reply=groundsTopic===topic && speech.until>performance.now();
+  if (topic==='sheep' && !reply) {
+    pointer={x:1221,y:734,face:1,onArrival:greetDatsch};
+    groundsTopic='';
+    return true;
+  }
   courtyardSay(groundsLines[topic][reply ? 1 : 0]);
   groundsTopic=reply ? '' : topic;
   pointer=null;
   return true;
 }
 
-function drawGrounds(now) {
+function greetDatsch(now) {
+  kickStart=now;
+  groundsTopic='sheep';
+  courtyardSay(groundsLines.sheep[0]);
+}
+
+function drawDatsch(age,bg) {
+  const startled=age>=0 && age<980;
+  const pop=startled ? Math.sin(Math.PI*Math.min(1,age/420)) : 0;
+  ctx.save();
+  // Continue the adjacent fence and grass behind the smaller sprite.
+  ctx.translate(1277,607);
+  ctx.transform(1,-0.116,0,1,0,0);
+  ctx.clip(new Path2D('M0 11 L9 -5 L21 -9 L43 -37 L106 -33 L128 -9 L144 24 L133 63 L122 85 L38 85 L12 49 L10 23 L0 21Z'));
+  ctx.drawImage(bg,1212,557,34,146,0,-59,74,146);
+  ctx.drawImage(bg,1212,557,34,146,74,-59,72,146);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(1352,668);
+  ctx.scale(0.72,0.72);
+  ctx.lineWidth=3.5;ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.strokeStyle='#462735';
+  function shape(path,color) {
+    const line=new Path2D(path);
+    if (color) { ctx.fillStyle=color;ctx.fill(line); }
+    ctx.stroke(line);
+  }
+  const wool='#fff9ee',ink='#211923';
+  ctx.strokeStyle=ink;
+  oval(0,43,69,9,'#36223565',0,false);
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(side*32,0);
+    ctx.rotate(-side*0.08);
+    shape('M-9 -15 L-8 35 H9 L9 -15Z',wool);
+    shape('M-8 31 L9 31 Q14 53 1 40 Q-10 53 -8 31Z','#35272a');
+    ctx.restore();
+  }
+  shape('M50 -16 Q81 -32 77 -9 Q82 4 54 4Z',wool);
+  shape('M-61 -79 Q-83 -100 -58 -111 Q-65 -132 -34 -132 Q-17 -148 3 -134 Q24 -144 37 -130 Q67 -136 62 -108 Q80 -104 67 -81 Q82 -65 66 -55 Q81 -40 65 -26 Q78 -6 55 2 Q56 24 31 16 Q21 31 1 19 Q-11 34 -30 16 Q-56 26 -56 5 Q-80 4 -67 -20 Q-87 -35 -67 -51 Q-85 -66 -61 -79Z',wool);
+  ctx.strokeStyle='#e2cbd8';
+  shape('M-59 -15 Q-63 -4 -49 -4 Q-47 10 -32 5 M31 6 Q48 8 46 -7 Q60 -4 59 -16');
+  ctx.strokeStyle=ink;
+  const lift=startled ? Math.min(1,age/110,(980-age)/190)+0.12*pop : 0;
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(side*47,-94);
+    ctx.scale(side,1);
+    ctx.rotate(0.35-2.28*lift);
+    shape('M-9 5 Q-8 39 15 68 L32 60 Q12 24 11 -3',wool);
+    shape('M15 68 Q22 94 27 75 Q43 87 32 60Z','#39282b');
+    ctx.restore();
+  }
+  ctx.translate(-6+pop*10,-133-10*pop);
+  ctx.rotate(-0.06+pop*0.21);
+  shape('M-50 -18 Q-77 -37 -69 -14 Q-66 -5 -48 -4 M48 -22 Q75 -40 71 -18 Q65 -9 48 -6','#f4bd99');
+  shape('M-50 -17 Q-45 -54 1 -50 Q50 -50 51 -9 Q54 45 4 49 Q-62 51 -50 -17Z','#ffdebf');
+  shape('M-51 -28 Q-70 -41 -45 -51 Q-53 -78 -26 -67 Q-10 -90 5 -67 Q31 -79 33 -55 Q55 -57 51 -36 Q68 -35 58 -15 Q72 4 50 12 Q43 -4 43 -24 Q24 -17 16 -31 Q2 -19 -12 -32 Q-26 -21 -33 -35 Q-40 -26 -51 -28Z',wool);
+  for (const side of [-1,1]) {
+    const ex=side*23;
+    oval(ex,-6,20,22,'#fffefa',0.15);
+    oval(ex+(startled ? -3 : -8),startled ? -8 : -3,4,5,ink,0,false);
+  }
+  if (startled) {
+    shape('M-28 29 Q-32 6 -19 17 Q-12 25 0 17 Q22 6 25 30 Q25 46 12 38 Q2 30 -9 35 Q-27 42 -28 29Z','#822122');
+    shape('M-7 34 Q8 21 20 34 Q21 43 12 38 Q2 30 -7 34Z','#ff7973');
+    shape('M-62 -54 Q-85 -57 -79 -68 Q-75 -74 -62 -54 M61 -52 Q72 -75 79 -67 Q85 -59 61 -52 M69 -36 Q91 -51 91 -41 Q93 -33 69 -36','#85dfff');
+  } else shape('M-10 31 Q-3 17 6 30');
+  ctx.restore();
+  if (!startled) return;
+  ctx.save();
+  ctx.strokeStyle='#281934';
+  ctx.lineWidth=3;
+  if (age<300) {
+    ctx.save();
+    ctx.translate(1312,658);
+    ctx.rotate(age/650);
+    const r=0.5+Math.sin(Math.PI*age/300)*0.6;
+    ctx.scale(r,r);
+    const burst=new Path2D('M-28 -4 L-9 -9 L-14 -29 L2 -13 L15 -24 L11 -5 L32 1 L11 8 L14 24 L0 12 L-19 28 L-12 8 Z');
+    ctx.fillStyle='#ffde63';ctx.fill(burst);ctx.stroke(burst);
+    ctx.restore();
+  }
+  ctx.globalAlpha=Math.min(1,(980-age)/190);
+  ctx.translate(1360,492-17*pop);
+  ctx.rotate(-0.12);
+  ctx.font='bold 34px system-ui';ctx.textAlign='center';
+  ctx.lineWidth=6;ctx.fillStyle='#fff4c9';
+  ctx.strokeText('MÄH?!',0,0);ctx.fillText('MÄH?!',0,0);
+  ctx.restore();
+}
+
+function drawGrounds(now,bg) {
+  drawDatsch(now-kickStart-contactTime,bg);
   ctx.save();
   for (const x of [644,1028]) {
     const glow=ctx.createRadialGradient(x,415,5,x,415,58);
@@ -521,6 +624,24 @@ function drawGrounds(now) {
   ctx.restore();
 }
 
+function drawKick(sheet,age) {
+  // Local coordinates are mirrored. Pivot the moving leg under the hem.
+  const t=age<contactTime ? age/contactTime : (kickDuration-age)/(kickDuration-contactTime);
+  const swing=t*t*(3-2*t);
+  ctx.save();
+  ctx.translate(-25,-225);
+  ctx.rotate(1.34*swing-0.24*Math.sin(t*Math.PI*2));
+  ctx.lineWidth=10;ctx.lineJoin='round';ctx.strokeStyle='#100c12';
+  const leg=new Path2D('M-28 0 L-29 147 Q-31 171 -80 182 L0 192 L28 158 L25 0Z');
+  ctx.fillStyle='#ffe2bd';ctx.fill(leg);ctx.stroke(leg);
+  const shoe=new Path2D('M-42 170 Q-12 190 27 151 Q50 197 24 207 Q-80 228 -92 206 Q-99 186 -42 170Z');
+  ctx.fillStyle='#211c21';ctx.fill(shoe);ctx.stroke(shoe);
+  ctx.restore();
+  // Keep the planted shoe and the dress over the articulated leg.
+  ctx.clip(new Path2D('M-265 -995 H205 V29 H-44 V-12 Q-55 -29 -16 -37 Q11 -46 7 -70 H-265Z'));
+  ctx.drawImage(sheet,0,0,470,1024,-265,-995,470,1024);
+}
+
 function drawDuo(now,pose) {
   const {x,y,face}=player;
   const sheet=picture('duo');
@@ -530,7 +651,11 @@ function drawDuo(now,pose) {
   ctx.save();
   ctx.translate(x,y);
   ctx.scale(-face*scale,scale);
-  if (sheet.naturalWidth) ctx.drawImage(sheet,left,0,right-left,1024,left-center,-995,right-left,1024);
+  if (sheet.naturalWidth) {
+    const age=now-kickStart;
+    if (room==='negativ' && age>=0 && age<kickDuration) drawKick(sheet,age);
+    else ctx.drawImage(sheet,left,0,right-left,1024,left-center,-995,right-left,1024);
+  }
   ctx.restore();
   ctx.strokeStyle='#281934';
   drawHitFeedback(now);
@@ -647,7 +772,7 @@ function drawRoom(now,walking) {
     ctx.restore();
   } else if (room==='ausbruch' || room==='negativ') {
     if (room==='ausbruch') drawCourtyard(now,bg);
-    else drawGrounds(now);
+    else drawGrounds(now,bg);
     drawDuo(now,pose);
   } else if (room==='obstgarten') {
     drawOrchard(now,pose);
