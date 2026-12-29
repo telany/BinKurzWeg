@@ -112,6 +112,7 @@ canvas.onpointercancel = () => { pointer = null; };
 
 function punch() {
   const now = performance.now();
+  if (room === 'ausbruch') { courtyardAction(); return; }
   if (room === 'wald') { babyTalk(); return; }
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
   pointer = null;

@@ -14,8 +14,15 @@ const rooms = {
     exits:[{x:830,y:898,arrow:'↓',to:'wursthausen',reached:(x,y)=>y>897}],
   },
   gasse: {
-    name:'Sockengasse', art:'lane', start:[165,705,1], entries:{},
-    exits:[{x:52,y:713,arrow:'←',to:'wursthausen',reached:x=>x<60}],
+    name:'Sockengasse', art:'lane', start:[165,705,1], entries:{ausbruch:[1490,705,-1]},
+    exits:[
+      {x:52,y:713,arrow:'←',to:'wursthausen',reached:x=>x<60},
+      {x:1620,y:705,arrow:'→',to:'ausbruch',reached:x=>x>1610},
+    ],
+  },
+  ausbruch: {
+    name:'Tanya und Lany brechen aus', art:'courtyard', start:[925,825,-1], entries:{},
+    exits:[{x:54,y:810,arrow:'←',to:'gasse',reached:x=>x<60}],
   },
   obstgarten: {
     name:'Obstgarten', art:'orchard', start:[1500,710,-1], entries:{wald:[165,710,1]},
@@ -46,14 +53,20 @@ function prepareRoom() {
   const forest = room === 'wald';
   if (rooms[room].art) picture(rooms[room].art);
   if (forest) picture('tanya');
+  if (room==='ausbruch') {
+    picture('duo');
+    washStarted=null;
+    hasKey=false;
+  }
   market.setAttribute('aria-label',rooms[room].name);
-  const action = forest ? 'Glubschi' : 'Schlagen';
+  const action = room==='ausbruch' ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
   document.querySelector('#punch').textContent = action + ' · Leertaste';
   canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. Leertaste zum ' + action);
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
 
 function accessible(x,y) {
+  if (room==='ausbruch') return y>=755 && x<1575;
   if (room==='wald') return y>=Math.max(655,789-x*0.082) && y<=890 && x>=135;
   if (room!=='wursthausen') return y>=(room==='obstgarten'?465:525);
   if (x<610) return y>=850 || (y>=435 && y<=529);
@@ -94,7 +107,8 @@ function drawExits() {
       ctx.lineWidth=6;
       ctx.fillStyle='white';
       const label=rooms[to].name;
-      const tx=clamp(x,110,1560);
+      const edge=ctx.measureText(label).width/2+12;
+      const tx=clamp(x,edge,1672-edge);
       const ty = y - (room==='obstgarten' ? 200 : 38);
       ctx.strokeText(label,tx,ty);
       ctx.fillText(label,tx,ty);
@@ -106,6 +120,7 @@ function drawExits() {
 function interactAt(x,y) {
   const exit=rooms[room].exits.find(e=>Math.hypot(x-e.x,y-e.y)<48);
   if (exit) { location.hash=exit.to; return true; }
+  if (room==='ausbruch') return courtyardAction(x,y);
   if (room!=='wald') return false;
   if (Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
   return false;
@@ -358,6 +373,73 @@ function drawOrchard(now,pose) {
   drawHitFeedback(now);
 }
 
+let washStarted=null, hasKey=false;
+
+function courtyardSay(text) {
+  speech={text,x:836,y:126,until:performance.now()+3600};
+}
+
+function courtyardAction(x=player.x,y=500) {
+  if (arguments.length && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
+    courtyardSay(hasKey ? 'Lany: Probier den Schlüssel. Ich bleib hier unterm Arm.'
+      : 'Lany: Die Socke in der Maschine klingt verdächtig metallisch.');
+  } else if (x<405 && y>365 && y<730) {
+    if (washStarted===null) washStarted=performance.now();
+    courtyardSay(hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
+      : 'Tanya: Seit wann klappern Socken?');
+  } else if (x>1130 && y>275 && y<695) {
+    if (hasKey) location.hash='lieferhof';
+    else courtyardSay('Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
+  } else if (y>150 && y<330 && x>185 && x<610) {
+    courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?');
+  } else if (y>350 && y<630) {
+    courtyardSay(hasKey ? 'Lany: Mit dem Schlüssel kommen wir rechts raus.'
+      : x<780 ? 'Tanya: OLF war zehnmal hier. Wie kam der wieder raus?'
+      : 'Lany: Du wolltest hier unbedingt rein. Jetzt such in der Maschine!');
+  } else return false;
+  pointer=null;
+  return true;
+}
+
+function drawCourtyard(now,pose,bg) {
+  const {x,y,face}=player;
+  const t=(now-washStarted)/1850;
+  if (washStarted!==null && t<1) {
+    ctx.save();
+    ctx.translate(267,546);
+    ctx.beginPath(); ctx.arc(0,0,74,0,2*Math.PI); ctx.clip();
+    ctx.rotate(6*Math.PI*t*t*(3-2*t));
+    ctx.drawImage(bg,-267,-546,1672,941);
+    ctx.restore();
+  } else if (washStarted!==null) {
+    if (!hasKey) {
+      hasKey=true;
+      courtyardSay('Tanya: Ein Schlüssel! Der ist ja eingelaufen.');
+    }
+    ctx.save();
+    ctx.translate(268,535+5*Math.sin(now/280));
+    ctx.rotate(-0.65);
+    for (const [color,width] of [['#281934',18],['#ffdc62',10]]) {
+      ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round';
+      ctx.beginPath(); ctx.arc(-29,0,17,0,2*Math.PI);
+      ctx.moveTo(-12,0); ctx.lineTo(42,0); ctx.lineTo(42,14);
+      ctx.moveTo(24,0); ctx.lineTo(24,11); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  const sheet=picture('duo');
+  const scale=(385+(y-755)*0.45)/955;
+  const [left,center,right]=[[0,265,470],[470,727,1000],[1000,1260,1536]][pose];
+  oval(x,y,83,12,'#20173265',0,false);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(-face*scale,scale);
+  if (sheet.naturalWidth) ctx.drawImage(sheet,left,0,right-left,1024,left-center,-995,right-left,1024);
+  ctx.restore();
+  ctx.strokeStyle='#281934';
+  drawHitFeedback(now);
+}
+
 function drawRoom(now,walking) {
   const bg=picture(rooms[room].art);
   if (!bg.naturalWidth) { ctx.clearRect(0,0,1672,941); return; }
@@ -377,6 +459,8 @@ function drawRoom(now,walking) {
     ctx.save(); ctx.translate(x,y); ctx.scale(-face,1);
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*0.45,-size*0.974,size,size);
     ctx.restore();
+  } else if (room==='ausbruch') {
+    drawCourtyard(now,pose,bg);
   } else if (room==='obstgarten') {
     drawOrchard(now,pose);
   } else {
