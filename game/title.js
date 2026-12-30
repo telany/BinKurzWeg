@@ -51,7 +51,7 @@ const gameAudio = {
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
   diesel: -6, horn: -6,
-  garden: -2, coo: -6, squeak: -7, snip: -3, sputter: -5,
+  garden: -2, coo: -10, squeak: -11, snip: -3, sputter: -5,
   dada: -14, gugu: -12, pedro: -14,
   lettuce: -6, engine: -8, vendor: -6, baker: -9, pigeon: -9,
   water: -6, tin: -3, mail: -12, flower: -11, burst: -9,
