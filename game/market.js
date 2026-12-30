@@ -231,7 +231,10 @@ function punch() {
   speech = { text, x: vendor ? 523 : target.x, y: vendor ? 611 : target===marketCat ? 601 : target.y - 180,
     until: now + Math.max(1800, text.length*57) };
   try {
-    gameAudio.hit(burst ? 'burst' : target.sound);
+    if (voiceRoles.includes(target.sound)) {
+      speech.recording = target.sound + '-' + (target.lines.indexOf(text) + 1);
+    }
+    gameAudio.hit(burst ? 'burst' : target.sound, 1, speech.recording ? speech : null);
   } catch (error) {
     console.warn('Trefferton nicht verfügbar', error);
   }
@@ -306,6 +309,16 @@ function drawCartoonTanya(now,pose,x,y,size,face) {
 const bin = props.find(obj => obj.sound === 'tin');
 const mailbox = props.find(obj => obj.sound === 'mail');
 const marketVendor = props.find(obj => obj.sound === 'vendor');
+// Recording numbers follow the original order of each character's lines.
+const voiceRoles = ['baker','vendor','tin'];
+let voiceSample = 0;
+document.querySelector('#test-voice').onclick = () => {
+  stopReaction();
+  const name = voiceRoles[voiceSample % voiceRoles.length];
+  const lines = props.find(obj => obj.sound === name).lines;
+  const number = Math.floor(voiceSample++ / voiceRoles.length) % lines.length + 1;
+  speakLine(name,{recording:name + '-' + number});
+};
 let blinkAt = 2200;
 function drawCat(now) {
   const age=now-marketCat.hit;

@@ -6,7 +6,7 @@
 <title>Bin kurz weg</title>
 <script>
   // Only published builds have a release ID. Local files work offline.
-  const release = 'cc67abc4410869edb3a0482dc68d8174fc5aff82';
+  const release = 'de703df5dc83a7a428317d8cd263f75f4d6ecf21';
   function gameAsset(path) {
     return release ? path + '?v=' + release : path;
   }
@@ -27,15 +27,15 @@
     check();
   }
 </script>
-<link rel="stylesheet" href="game/title.css?v=cc67abc4410869edb3a0482dc68d8174fc5aff82">
-<script defer src="game/title.js?v=cc67abc4410869edb3a0482dc68d8174fc5aff82"></script>
-<script defer src="game/routes.js?v=cc67abc4410869edb3a0482dc68d8174fc5aff82"></script>
-<script defer src="game/orchard.js?v=cc67abc4410869edb3a0482dc68d8174fc5aff82"></script>
-<script defer src="game/drive.js?v=cc67abc4410869edb3a0482dc68d8174fc5aff82"></script>
-<script defer src="game/motorsport.js?v=cc67abc4410869edb3a0482dc68d8174fc5aff82"></script>
-<script defer src="game/market.js?v=cc67abc4410869edb3a0482dc68d8174fc5aff82"></script>
+<link rel="stylesheet" href="game/title.css?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21">
+<script defer src="game/title.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
+<script defer src="game/routes.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
+<script defer src="game/orchard.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
+<script defer src="game/drive.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
+<script defer src="game/motorsport.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
+<script defer src="game/market.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
 <main aria-label="Bin kurz weg">
-  <img src="game/title.png?v=cc67abc4410869edb3a0482dc68d8174fc5aff82" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
+  <img src="game/title.png?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
   <nav aria-label="Startmenü">
     <button id="start">Eintauchen</button>
     <button id="settings">Einstellungen</button>
@@ -71,14 +71,22 @@
       <input id="sound" type="range" min="0" max="100" value="80">
     </div>
     <div class="volume">
+      <label for="voice">Sprache</label>
+      <output for="voice"></output>
+      <input id="voice" type="range" min="0" max="100" value="75">
+    </div>
+    <div class="volume">
       <label for="music">Musik-Lautstärke</label>
       <output for="music"></output>
       <input id="music" type="range" min="0" max="100" value="50">
     </div>
     <label><input type="checkbox" id="hints" checked> Interaktive Stellen markieren</label>
     <button type="button" id="test-hit">Treffer testen</button>
+    <button type="button" id="test-voice">Stimmen testen</button>
     <details class="credits">
       <summary>Tonquellen</summary>
+      <p>Markt · Fiktive Stimmen für Bäcker, Marktfrau und Mülltonnenmann mit Sound erstellt.
+        Die Stimme aus der Mülltonne hat einen kurzen metallischen Nachhall.</p>
       <p>Obstgarten · Vogelgezwitscher, Blumenlaute und Schnittgeräusch mit Sound erstellt.
         Die Fehlstarts sind kurze Ausschnitte aus der unten genannten Rasenmäheraufnahme.</p>
       <p>Marktfrau · <a href="https://freesound.org/people/Reitanna/sounds/232472/" target="_blank" rel="noopener">surprised gasps</a> von Reitanna, gekürzt und tiefer gestimmt, CC0.</p>

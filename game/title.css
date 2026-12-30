@@ -67,6 +67,7 @@ p, h1 { margin: 0 0 .7em }
 .caption button, dialog button { background: #ff5597; color: #081822; font-weight: bold }
 dialog::backdrop { background: #020910bf }
 dialog button { display: block; margin-top: 1em }
+#test-hit, #test-voice { display: inline-block; font-size: .9rem }
 .credits { margin-top: 1rem; font-size: .9rem }
 .credits summary { cursor: pointer }
 .credits a { color: inherit }

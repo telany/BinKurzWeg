@@ -6,7 +6,7 @@ const settings = document.querySelector('dialog');
 const hints = document.querySelector('#hints');
 let ready = false;
 
-// All future playback goes through one of these two Web Audio buses.
+// Audio clips use separate Web Audio buses for effects, speech and music.
 let audioContext;
 function volumeChannel(id) {
   const slider = document.getElementById(id);
@@ -44,6 +44,7 @@ function volumeChannel(id) {
 }
 const gameAudio = {
   sound: volumeChannel('sound'),
+  voice: volumeChannel('voice'),
   music: volumeChannel('music'),
   hit: playHit,
 };
@@ -57,16 +58,18 @@ const effectDb = {
   water: -6, tin: -3, mail: -12, flower: -11, burst: -9,
 };
 const soundSlider = document.querySelector('#sound');
-function effect(name) {
+const voiceSlider = document.querySelector('#voice');
+function effect(name, channel='sound') {
   const clip = new Audio(gameAsset('game/' + name + '.mp3'));
   const gain = 10 ** ((effectDb[name] ?? 0) / 20);
   // Local file previews cannot reliably route media through Web Audio.
   if (location.protocol === 'file:') {
-    const sync = () => { clip.volume = gain * soundSlider.valueAsNumber / 100; };
-    soundSlider.addEventListener('input', sync);
+    const slider = document.getElementById(channel);
+    const sync = () => { clip.volume = gain * slider.valueAsNumber / 100; };
+    slider.addEventListener('input', sync);
     sync();
   } else {
-    const bus = gameAudio.sound();
+    const bus = gameAudio[channel]();
     const trim = bus.context.createGain();
     trim.gain.value = gain;
     bus.context.createMediaElementSource(clip).connect(trim).connect(bus);
@@ -74,27 +77,44 @@ function effect(name) {
   return clip;
 }
 
+function speakLine(name, dialogue) {
+  if (!voiceSlider.valueAsNumber) return;
+  const clip = playClip(dialogue.recording,1,'voice');
+  activeReaction = clip;
+  clip.onplaying = () => {
+    if (Number.isFinite(clip.duration)) {
+      dialogue.until = Math.max(dialogue.until ?? 0, performance.now() + clip.duration*1000 + 100);
+    }
+  };
+  clip.onerror = () => {
+    if (activeReaction === clip && soundSlider.valueAsNumber) activeReaction = playClip(name);
+  };
+}
 const effects = new Map();
 let activeReaction, reactionTimer;
-function playHit(name, rate=1) {
-  if (!soundSlider.valueAsNumber) return;
-  for (const key of ['slap', name]) {
-    if (!effects.has(key)) effects.set(key, effect(key));
-  }
-  const slap = effects.get('slap');
+function playClip(name, rate=1, channel='sound') {
+  if (!effects.has(name)) effects.set(name, effect(name,channel));
+  const clip = effects.get(name);
   audioContext?.resume();
-  slap.currentTime = 0;
-  slap.play().catch(console.warn);
-  clearTimeout(reactionTimer);
-  activeReaction?.pause();
-  reactionTimer = setTimeout(() => {
-    if (!soundSlider.valueAsNumber) return;
-    activeReaction = effects.get(name);
-    activeReaction.preservesPitch=false;
-    activeReaction.playbackRate=rate;
-    activeReaction.currentTime = 0;
-    activeReaction.play().catch(console.warn);
-  }, 100);
+  clip.preservesPitch=false;
+  clip.playbackRate=rate;
+  clip.currentTime=0;
+  clip.play().catch(error => {
+    if (error.name !== 'AbortError') console.warn(error);
+  });
+  return clip;
+}
+
+function playHit(name, rate=1, dialogue=null) {
+  stopReaction();
+  if (soundSlider.valueAsNumber) playClip('slap');
+  if (dialogue && voiceSlider.valueAsNumber) {
+    reactionTimer = setTimeout(() => speakLine(name,dialogue), 150);
+  } else if (soundSlider.valueAsNumber) {
+    reactionTimer = setTimeout(() => {
+      activeReaction = playClip(name,rate);
+    }, 100);
+  }
 }
 
 const samples = ['lettuce','engine','vendor','baker','pigeon','water','tin','mail','flower','burst','meow','mower'];
@@ -104,8 +124,12 @@ function stopReaction() {
   clearTimeout(reactionTimer);
   reactionTimer = null;
   activeReaction?.pause();
+  activeReaction = null;
 }
 settings.addEventListener('close', stopReaction);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopReaction();
+});
 window.addEventListener('hashchange', stopReaction);
 
 try {
