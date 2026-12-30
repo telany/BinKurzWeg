@@ -4,7 +4,7 @@ const rooms = {
     name: 'Markt', start: [736,792,1],
     entries: { lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1] },
     exits: [
-      {x:1120,y:397,arrow:'↑',to:'lieferhof',reached:(x,y)=>x>1055 && x<1180 && y<415},
+      {x:1120,y:268,arrow:'↑',to:'lieferhof',reached:(x,y)=>x>1055 && x<1180 && y<415},
       {x:1620,y:719,arrow:'→',to:'gasse',reached:(x,y)=>x>1610 && y>=685 && y<780},
       {x:352,y:494,arrow:'←',to:'obstgarten',reached:(x,y)=>x<=315 && y<=529},
     ],
@@ -49,7 +49,7 @@ const rooms = {
     name:'In der Provence – Kirchplatz', art:'town', start:[480,787,1], entries:{}, exits:[],
   },
   motorsport: {
-    name:'Telany Motorsport – Wer bremst, verliert!', art:'pit', start:[0,0,1], entries:{}, exits:[],
+    name:'Telany Motorsport – Wer später bremst, fährt länger schnell', art:'pit', start:[0,0,1], entries:{}, exits:[],
   },
   wald: {
     name:'Hanks Wald', art:'forest', start:[1080,818,-1], entries:{},
@@ -93,11 +93,13 @@ function prepareRoom(from) {
   }
   market.setAttribute('aria-label',rooms[room].name);
   const action = escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
-  document.querySelector('#punch').textContent = action + ' · Leertaste';
+  const actionButton=document.querySelector('#punch');
+  actionButton.hidden=canPunch();
+  actionButton.textContent = action + ' · Leertaste';
   canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. ' +
     (canPunch() ? 'Doppelklick oder Leertaste zum Schlagen' : 'Leertaste zum ' + action));
   document.querySelector('.controls span').textContent='WASD / Pfeile · Zum Laufen ziehen' +
-    (canPunch() ? ' · Doppelklick zum Schlagen' : room==='ausbruch' ? ' · E zum Untersuchen' : '');
+    (canPunch() ? ' · Doppelklick oder Leertaste zum Schlagen' : room==='ausbruch' ? ' · E zum Untersuchen' : '');
   roadTrip.prepare();
   motorsport.prepare(from);
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
@@ -108,8 +110,14 @@ function accessible(x,y) {
   if (room==='ausbruch') return y>=755 && x<1575;
   if (room==='wald') return y>=Math.max(655,789-x*0.082) && y<=890 && x>=135;
   if (room!=='markt') return y>=(room==='obstgarten'?465:525);
-  if (x<610) return y>=850 || (y>=435 && y<=529);
-  if (x<733) return y>=439;
+  if (x<733) {
+    // Keep the passage behind the crates open. The vendor and basket project farther out.
+    if (y<=529) return y>=435;
+    if (y<635) return x>=365;
+    if (y<744) return x>=442;
+    if (Number.isFinite(basket.hit)) return y>=850 || x>=405;
+    return y>=850 || x>=530-Math.max(0,775-y)*0.8;
+  }
   if (x<1170) return y>=574 || (y>=435 && y<=485) || (x>1055 && y<=465);
   if (x<1460) return y>=602;
   return y>=690 && (x<1495 || y<780);
@@ -327,29 +335,8 @@ function drawMist(now) {
   ctx.restore();
 }
 
-function advanceMower(now) {
-  if (mower.started === null) return;
-  const t = clamp((now-mower.started)/2700,0,1);
-  const travel = (1-Math.cos(t*Math.PI))/2;
-  const previousX = mower.x;
-  mower.x = 275 + 1065*(mower.direction===1 ? travel : 1-travel);
-  for (const f of flowers) {
-    // Test the whole swept edge, including frames skipped in a background tab.
-    const contact = f.x-mower.direction*60;
-    if ((previousX-contact)*mower.direction<0 && (mower.x-contact)*mower.direction>=0) {
-      f.flattened = f.hit = now;
-      f.spray = mower.direction;
-      gameAudio.hit('flower');
-    }
-  }
-  if (t===1) {
-    mower.started=null;
-    mower.direction*=-1;
-  }
-}
 
-function drawMower(now) {
-  const running=mower.started!==null;
+function drawMower(now,running) {
   ctx.save();
   ctx.translate(mower.x,mower.y);
   ctx.scale(mower.direction,1);
@@ -396,31 +383,6 @@ function drawMower(now) {
   ctx.restore();
 }
 
-function drawOrchard(now,pose) {
-  advanceMower(now);
-  ctx.strokeStyle='#321627';
-  const drawPlayer=()=>{
-    const {x,y,face}=player;
-    oval(x,y,46,9,'#55253b44',0,false);
-    drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
-  };
-  if (player.y<mower.y) drawPlayer();
-  for (const f of flowers) {
-    oval(f.x,f.y,38,8,'#44520d55',0,false);
-    flower(f,now);
-    const t=(now-f.flattened)/850;
-    if (t<1) {
-      ctx.lineWidth=2;
-      for (let i=0;i<9;i++) {
-        oval(f.x+(i-4)*t*32-f.spray*30*t, f.y-12-(500+i*40)*t*(1-t),
-          6,12,f.color,i+8*t);
-      }
-    }
-  }
-  drawMower(now);
-  if (player.y>=mower.y) drawPlayer();
-  drawHitFeedback(now);
-}
 
 let washStarted=null, keyVisible=false, hasKey=false;
 const washDuration=1850;
@@ -767,8 +729,13 @@ function drawRaccoon(now,bg) {
 function drawRoom(now,walking) {
   const bg=picture(rooms[room].art);
   if (!bg.naturalWidth) { ctx.clearRect(0,0,1672,941); return; }
-  ctx.drawImage(bg,0,0,1672,941);
   const pose=walking ? [0,1,0,2][Math.floor(now/115)%4] : 0;
+  if (room==='obstgarten') {
+    gardenScene.draw(now,pose,bg);
+    if (mower.started===null) drawExits();
+    return;
+  }
+  ctx.drawImage(bg,0,0,1672,941);
   const {x,y,face}=player;
   if (room==='wald') {
     drawMist(now);
@@ -787,8 +754,6 @@ function drawRoom(now,walking) {
     if (room==='ausbruch') drawCourtyard(now,bg);
     else drawGrounds(now,bg);
     drawDuo(now,pose);
-  } else if (room==='obstgarten') {
-    drawOrchard(now,pose);
   } else {
     if (room==='gasse') drawLaneBins(now,bg);
     oval(x,y,46,9,'#55253b44',0,false);

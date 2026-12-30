@@ -51,6 +51,7 @@ const gameAudio = {
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
   diesel: -6, horn: -6,
+  garden: -2, coo: -6, squeak: -7, snip: -3, sputter: -5,
   dada: -14, gugu: -12, pedro: -14,
   lettuce: -6, engine: -8, vendor: -6, baker: -9, pigeon: -9,
   water: -6, tin: -3, mail: -12, flower: -11, burst: -9,
@@ -120,7 +121,21 @@ hints.onchange = () => {
     localStorage.setItem('bkw.hints', hints.checked ? 'on' : 'off');
   } catch { /* Keep the setting for this session. */ }
 };
-document.querySelector('#settings').onclick = () => settings.showModal();
+const settingsButton=document.querySelector('#settings');
+menu.style.setProperty('--title-art','url("'+document.querySelector('main > img').src+'")');
+settingsButton.onclick = () => settings.showModal();
+for (const option of [start,settingsButton]) {
+  option.onpointerenter=()=>{ if (!settings.open) option.focus({preventScroll:true}); };
+}
+document.addEventListener('keydown', event => {
+  if (menu.hidden || settings.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+    event.preventDefault();
+    (event.key==='ArrowDown' ? settingsButton : start).focus();
+  } else if (event.key==='Enter' && document.activeElement===document.body) {
+    start.click();
+  }
+});
 start.onclick = () => { location.hash = 'markt'; };
 
 function openWindowPrologue() {

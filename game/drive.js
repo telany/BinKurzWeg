@@ -34,7 +34,7 @@ const roadTrip = (() => {
     const driving=room==='provence', town=room==='stadt';
     orchard.hidden=!(driving || town);
     if (room==='obstgarten') {
-      document.querySelector('.controls span').textContent='WASD / Pfeile · Traktor anklicken zum Einsteigen';
+      document.querySelector('.controls span').textContent='Rasenmäher oder Traktor anklicken · Doppelklick oder Leertaste zum Schlagen';
     }
     if (orchard.hidden) return;
     const hint=town ? 'Kirchplatz · Provence' : 'A/D fahren · W/S ausweichen · Ziehen zum Lenken';

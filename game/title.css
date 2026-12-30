@@ -22,8 +22,21 @@ button {
 }
 button:focus-visible, button:hover { outline: 3px solid #ff4389; background: #ff438920 }
 nav button, #scene > button { position: absolute; font-size: 0 }
-#start { left: 2%; top: 53%; width: 17%; height: 7% }
-#settings { left: 4%; top: 60.5%; width: 14%; height: 5.5% }
+nav { position: absolute; inset: 0 }
+nav button { left: 1%; width: 19%; height: 7%; padding: 0 }
+nav button:hover, nav button:focus-visible { background: transparent; outline: none }
+#start { top: 53% }
+#settings { top: 60% }
+/* Move the painted pointer, borrowing the empty patch immediately below it. */
+nav:has(#settings:focus)::before, nav:has(#settings:focus)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--title-art) center / 100% 100%;
+}
+nav::before { clip-path: inset(61% 95% 33.6% 2%); transform: translateY(-6.8%) }
+nav::after { clip-path: inset(54.2% 95% 40.4% 2%); transform: translateY(6.3%) }
 .cat { left: 53%; top: 63%; width: 14%; height: 30% }
 .moth { left: 33%; top: 14%; width: 8%; height: 13% }
 .hold { right: 0; top: 16%; width: 11%; height: 22% }
@@ -90,6 +103,13 @@ dialog button { display: block; margin-top: 1em }
 .controls { display: flex; align-items: center; justify-content: space-between; font-size: clamp(.8rem, 1.5vw, 1rem); height: 54px }
 .controls button { background: #ffe4a3; color: #281425; font-weight: bold; touch-action: manipulation }
 #punch { background: #ff8296 }
+.controls:has(#punch[hidden]):has(#pit-link[hidden]) span {
+  display: block;
+  flex: 1;
+  text-align: center;
+  font-size: clamp(.72rem, 1.65vw, 1rem);
+  text-wrap: balance;
+}
 @media (max-width: 600px) {
   .controls span { display: none }
   .controls:has(#orchard:not([hidden])) button { padding: .6em .55em }
@@ -110,13 +130,8 @@ dialog h1 { font-size: clamp(1.35rem, 7vw, 2rem) }
 .volume output { font-variant-numeric: tabular-nums; color: #ff91bb }
 .volume input { grid-column: 1 / -1; width: 100%; height: 2.5rem; margin: 0; cursor: pointer }
 @media (max-aspect-ratio: 6/5), (max-width: 700px) {
-  main { width: 100% }
-  nav:not([hidden]) { display: grid; padding: 1em; gap: .5em }
-  nav #start, nav #settings { position: static; width: 100%; height: auto; font-size: 1.2rem }
-  #start { background: #ff5597; color: #081822; font-weight: bold }
   .caption { position: static; width: 100%; font-size: 1rem }
   #scene > button { min-width: 32px; min-height: 32px }
-  main { aspect-ratio: 1672/941 }
-  nav, #scene .caption { position: absolute; top: 100%; left: 0; width: 100% }
-  body { align-items: start; padding-bottom: 12rem }
+  #scene .caption { position: absolute; top: 100%; left: 0; width: 100% }
+  body:has(#scene:not([hidden])) { align-items: start; padding-bottom: 12rem }
 }

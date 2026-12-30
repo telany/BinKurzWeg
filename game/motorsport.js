@@ -22,6 +22,7 @@ const motorsport = (() => {
   let returnRoom='stadt';
   link.onclick=()=>{ location.hash=room==='stadt'?'motorsport':returnRoom; };
   function controls(label,hint) {
+    button.hidden=phase==='pit' && step<3;
     button.textContent=label;
     help.textContent=hint;
     canvas.setAttribute('aria-label',rooms.motorsport.name+'. '+hint+'. Leertaste: '+label);
@@ -31,7 +32,7 @@ const motorsport = (() => {
     link.hidden=room!=='stadt' && room!=='motorsport';
     link.textContent=room==='stadt'?'Box 23':returnRoom==='lieferhof'?'Lieferhof':'Kirchplatz';
     if (room!=='motorsport') return;
-    picture('ready');picture('racer');picture('circuit');
+    picture('ready');picture('racer');picture('circuit');picture('press');
     phase='pit';step=0;time=0;message=null;
     controls('Tipp','Box 23 · Werkzeug, Rad und Lany anklicken oder E');
   }
@@ -123,7 +124,8 @@ const motorsport = (() => {
     ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
   }
   function text(str,x,y,size,color='#fff',align='left',max=1600,font='system-ui') {
-    ctx.fillStyle=color;ctx.textAlign=align;ctx.font='bold '+size+'px '+font;
+    ctx.fillStyle=color;ctx.textAlign=align;
+    ctx.font=(font.startsWith('Impact')?'':'bold ')+size+'px '+font;
     ctx.fillText(str,x,y,max);
   }
   function dialogue(y) {
@@ -133,9 +135,22 @@ const motorsport = (() => {
     text(name,348,y+53,30,'#ff84be','left',145);
     text(line,510,y+53,30,'white','left',812);
   }
+  function garage(seated=false) {
+    ctx.drawImage(picture(seated?'ready':'pit'),0,0,1672,941);
+    // Both views share the same angled fascia. Keep its lettering editable.
+    ctx.save();
+    ctx.fillStyle='#dc1065';
+    ctx.fill(new Path2D('M322 70 L759 144 L742 173 L307 107Z'));
+    ctx.transform(1,.16,-.26,1,533,122);
+    ctx.fillStyle='#fff5f7';
+    ctx.font='900 23px Arial, sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText('WER SPÄTER BREMST, FÄHRT LÄNGER SCHNELL',0,8,399);
+    ctx.restore();
+  }
   function drawPit() {
     const seated=step===3 && picture('ready').naturalWidth;
-    ctx.drawImage(picture(seated?'ready':'pit'),0,0,1672,941);
+    garage(seated);
     for (const [i,[x,y]] of jobs.entries()) {
       if (seated && i<3) continue;
       if (i>step && (i===3 || !hints.checked)) continue;
@@ -152,7 +167,7 @@ const motorsport = (() => {
     box(519,846,634,72,'#0b1026eb');
     text(step===3?'BEREIT':step+' / 3',552,893,29,'#ff82b8');
     text(jobs[step][2],706,893,32);
-    dialogue(45);
+    dialogue(seated?191:45);
   }
 
   // Distances in metres, lateral coordinates in fractions of the road half-width.
@@ -278,26 +293,166 @@ const motorsport = (() => {
       text(phase==='count'?'START IN '+Math.ceil(3-time):'ZIEL  ·  P'+place(),836,254,64,'white','center');
     } else dialogue(143);
   }
-  function paper() {
-    ctx.drawImage(picture('pit'),0,0,1672,941);
-    ctx.fillStyle='#090c22b5';ctx.fillRect(0,0,1672,941);
-    ctx.save();ctx.translate(836,470);ctx.rotate(-.035);
-    box(-656,-388,1312,776,'#fff4d8',3);
-    const dark='#271d29';
-    text('BOXENGASSEN-ZEITUNG',0,-282,86,dark,'center',1190,'Georgia');
-    ctx.fillStyle=dark;ctx.fillRect(-603,-254,1206,5);
-    text('SPORT   /   AUSGABE 23',-596,-210,25,dark);
-    text('SONDERAUSGABE   ·   TELANY MOTORSPORT',594,-210,25,dark,'right');
-    const headline=bumps>=2?'Lackaustausch auf der Ideallinie!':brakes>1?'Tanya entdeckt das Bremspedal!':
-      place()===2?'Tanya schlägt alle außer einer Taube!':'Wer bremst, verliert. Wer nicht, auch.';
-    text(headline,0,-103,64,dark,'center',1190,'Georgia');
-    ctx.drawImage(picture('pit'),1455,318,217,458,-587,-52,189,398);
-    text('CHARLIE BLEIBT AUF P1',-347,8,41,pink);
-    text('Tanya  ·  P'+place()+'  ·  '+elapsed.toFixed(2).replace('.',',')+' Sekunden',-347,85,40,dark);
-    text('Überholt: '+(cars.length+2-place())+' / '+cars.length+'     Kontakte: '+bumps,-347,146,34,dark);
-    text('Lany: „Wir waren das schnellste Einhorn.“',-347,227,35,dark,'left',920,'Georgia');
-    text('Zeitung anklicken für Box 23',-347,321,29,dark);
+  const stories={
+    pileup:[
+      ['Lackaustausch auf der Ideallinie!', 'Die anderen sind jetzt auch ein bisschen pink.'],
+      ['Sieben Gegner, ein Gruppenfoto', 'Ich hab doch gesagt, alle mal zusammenrücken.'],
+      ['Tanya fährt auf Tuchfühlung', 'Ich kann jetzt drei Kennzeichen auswendig.'],
+      ['Box 23 sucht dringend einen Spachtel', 'Der Kotflügel war vorher schon so. Fast.'],
+    ],
+    braking:[
+      ['Tanya entdeckt das Bremspedal!', 'Ich dachte, das ist die Fußstütze.'],
+      ['Bremslichter bei Tageslicht gesichtet', 'Ich hab ein Foto. Sonst glaubt uns das keiner.'],
+      ['Traktor fordert Revanche', 'Der Bauer hat beim Überholen gewunken.'],
+      ['Boxenfunk meldet ungeplante Bremsung', 'Ich hatte „Brezel“ gesagt.'],
+    ],
+    silver:[
+      ['Tanya schlägt alle außer einer Taube!', 'Nächstes Mal nehmen wir die Abkürzung durch die Luft.'],
+      ['Sieben überholt. Eine flog vorbei.', 'Der hat nicht mal einen Führerschein!'],
+      ['Gold geht an den einzigen Zweibeiner mit Flügeln', 'Ich leg Protest ein. Der hat die Kurve geschnitten.'],
+      ['Tanya gewinnt die Bodenwertung', 'Ich hab schon zwei Flügel für den Dachgepäckträger.'],
+    ],
+    contact:[
+      ['Ein kleiner Datscher für die Statistik', 'War das der Blinker? Da liegt er ja.'],
+      ['Tanya testet den Seitenairbag', 'Der Außenspiegel zeigt jetzt nach innen.'],
+      ['Nur ein Kontakt. Aber was für einer!', 'Ich hab ihm meine Nummer gegeben. Die 23.'],
+      ['Einmal angeklopft, keiner macht auf', 'Beim nächsten Mal nehmen wir die Hupe.'],
+    ],
+    field:[
+      ['Spät gebremst, lange schnell!', 'Wir waren das schnellste Einhorn.'],
+      ['Beifahrer liest Karte bis zum Schluss', 'Jetzt weiß ich, wo wir hätten abbiegen müssen.'],
+      ['Box 23 fährt nach Gehör', 'Bei ‚rechts‘ hat der Motor so laut gebrüllt.'],
+      ['Tanya fährt, Lany führt Protokoll', 'Hab leider mit dem Klemmbrett gewunken. Alles weg.'],
+      ['Rennleitung rätselt über die Streckenwahl', 'Die grüne Spur war viel breiter.'],
+    ],
+  };
+  const captions=['CHARLIE BLEIBT AUF P1','P1 FÜR CHARLIE · MAL WIEDER','CHARLIE HOLT P1 IM TIEFFLUG',
+    'P1 · CHARLIE FORDERT KÖRNER','CHARLIE AUF P1 · DAS PODIUM GURRT'];
+  const pools=new Map();
+  let issue=22, headline, quote, caption;
+  function drawFrom(lines) {
+    if (!pools.has(lines)) pools.set(lines,{remaining:[]});
+    const pool=pools.get(lines);
+    if (!pool.remaining.length) pool.remaining=[...lines];
+    const options=pool.remaining.filter(line=>line!==pool.last);
+    pool.last=options[Math.floor(Math.random()*options.length)];
+    pool.remaining.splice(pool.remaining.indexOf(pool.last),1);
+    return pool.last;
+  }
+  const ads=[
+    [
+      [0,'LEICHENWAGEN EXPRESS','Sie waren zu schnell?','Wir fahren langsam.'],
+      [8,'LETZTE KURVE BESTATTUNGEN','Wenn der Boxenstopp','endgültig ist.'],
+      [0,'FAHRDIENST FRIEDHOF','Endlich mal hinten sitzen.','Ohne Ratschläge von Lany.'],
+      [8,'SARGBAU SPOILER & SOHN','Jetzt auch in Carbon.','Jedes Kilo zählt.'],
+      [0,'SCHWARZFAHRTEN GMBH','Letzte Runde im Kombi.','Die Rückfahrt sparen Sie sich.'],
+    ],[
+      [1,'ABSCHLEPP SCHNELL','Sie nehmen die Kurve.','Wir nehmen den Rest.'],
+      [2,'FAHRSCHULE KIES','Intensivkurs Kurvenlage.','Mit direktem Feldzugang.'],
+      [1,'BERGUNG & CO.','Wir holen Sie da raus.','Auch in mehreren Fahrten.'],
+      [5,'REIFENHOTEL','Wir lagern Ihre Sorgen.','Vier Stück, völlig abgefahren.'],
+      [1,'SCHROTTPLATZ POLE POSITION','Heute noch Rennwagen.','Morgen schon Getränkedose.'],
+    ],[
+      [6,'DR. BREMSMANN','Therapie für Spätbremser.','Freier Termin: gestern.'],
+      [7,'DR. PARAGRAF & PARTNER','Sie haben Punkte?','Wir machen ein Komma draus.'],
+      [4,'PIT-ESPRESSO','Erst rast das Herz.','Dann der Rest.'],
+      [6,'VISIER KLAR','Wir entfernen Fliegen.','Und letzte Zweifel.'],
+      [7,'KANZLEI VOLL & MACHT','Wir fechten alles an.','Außer Charlies P1.'],
+    ],
+  ];
+  let classifieds,report,newsprint;
+  const extraReports=[
+    ['Auf die Frage nach der Strategie', 'zeigte Lany auf die Rückseite', 'der Karte. Dort stand in großen', 'Buchstaben „Halt dich fest“.'],
+    ['Die Boxencrew sucht weiterhin', 'einen Schlagschrauber. Zuletzt', 'war er im Funk zu hören, als', 'Lany das Fenster öffnete.'],
+    ['Charlie hat die Siegerehrung', 'kurz unterbrochen. Auf der', 'Haupttribüne war jemandem', 'eine Brezel runtergefallen.'],
+  ];
+  const reports={
+    pileup:['Die Werkstatt hat durchgezählt.', 'Alle vier Räder sind noch da.', 'Zwei davon gehören allerdings', 'dem Team aus der Nachbarbox.'],
+    braking:['Kurz vor der Kurve leuchtete', 'es rot am Heck der Nummer 23.', 'Die Crew prüft noch, ob das', 'so vorgesehen war.'],
+    silver:['Kein Auto kam vor Tanya ins', 'Ziel. Für Platz eins fehlte ihr', 'laut Rennleitung lediglich die', 'Zulassung für den Luftraum.'],
+    contact:['Nach einer kurzen Berührung', 'tauschten die Teams Lackproben', 'und Versicherungsnummern aus.', 'Die Reihenfolge ist umstritten.'],
+    field:['Tanya fuhr die Nummer 23 ins', 'Ziel. Lany fand kurz darauf den', 'Streckenplan. Er steckte unter', 'der Karte vom Pizzaservice.'],
+  };
+  function printIssue() {
+    const category=bumps>=2 ? 'pileup' : brakes>1 ? 'braking' : place()===2 ? 'silver' :
+      bumps===1 ? 'contact' : 'field';
+    [headline,quote]=drawFrom(stories[category]);
+    report=issue%2===0 ? reports[category] : drawFrom(extraReports);
+    caption=drawFrom(captions);
+    classifieds=ads.map(drawFrom);
+    issue++;
+  }
+  function engraving(index,x,y,size) {
+    const sheet=picture('press');
+    if (!sheet.naturalWidth) return;
+    const cell=sheet.naturalWidth/3;
+    ctx.save();
+    ctx.globalCompositeOperation='multiply';
+    ctx.drawImage(sheet,index%3*cell,Math.floor(index/3)*cell,cell,cell,x,y,size,size);
     ctx.restore();
+  }
+  function paper() {
+    const black='#161923', red='#a31b19', blue='#13395a', cream='#f7f1e4';
+    const condensed='Impact, "Arial Narrow", sans-serif';
+    function rule(x,y,w,h=2,color=black) {
+      ctx.fillStyle=color;ctx.fillRect(x,y,w,h);
+    }
+    function stamp(label,x,y,w,color) {
+      rule(x,y,w,38,color);
+      text(label,x+w/2,y+28,25,cream,'center',w-16,condensed);
+    }
+    if (!newsprint) {
+      const tile=document.createElement('canvas');
+      tile.width=tile.height=160;
+      const grain=tile.getContext('2d');
+      for(let i=0;i<12000;i++) {
+        grain.fillStyle=i%2?'#73411409':'#fff6';
+        grain.fillRect(Math.random()*160,Math.random()*160,1.8,1.2);
+      }
+      newsprint=ctx.createPattern(tile,'repeat');
+    }
+    rule(0,0,1672,941,cream);
+    rule(0,0,1672,941,newsprint);
+    rule(0,0,1672,9,black);
+    engraving(3,56,22,121);
+    text('DIE BOXENGASSEN-ZEITUNG',836,111,101,black,'center',1240,'Georgia');
+    text('LOKALE NACHRICHTEN FÜR BENZIN IM BLUT UND KAFFEE IM TANK',836,152,25,red,'center',1180);
+    text('1,90 €',1537,68,43,red,'center',157,condensed);
+    text('INKL. KAFFEE',1537,104,19,black,'center');
+    rule(44,168,1584,5);
+    text('AUSGABE '+issue+'   /   RENNTAG',46,203,22,black);
+    text('UNABHÄNGIG, ÜBERPARTEILICH – ABER KLAR PRO ÜBERHOLMANÖVER',836,203,21,blue,'center',880);
+    text('SPORT   ·   SEITE 1',1625,203,22,black,'right');
+    rule(44,215,1584);
+    rule(1224,231,2,438);
+    text(headline,43,304,76,black,'left',1155,condensed);
+    ctx.drawImage(picture('ready').naturalWidth?picture('ready'):picture('pit'),435,307,965,468,45,327,607,294);
+    text('Nr. 23   /   Tanya und Lany vor dem Start in Box 23.',45,653,23,black,'left',608,'Georgia');
+    stamp('RENNBERICHT',681,327,201,red);
+    text('P'+place()+'   ·   '+elapsed.toFixed(2).replace('.',',')+' Sekunden',1197,357,30,blue,'right',300);
+    for(let i=0;i<report.length;i++) text(report[i],681,407+i*34,29,black,'left',512,'Georgia');
+    rule(681,530,515);
+    text('Lany: „'+quote+'“',681,575,30,red,'left',515,'Georgia');
+    text('Überholt: '+(cars.length+2-place())+' / '+cars.length+'     Kontakte: '+bumps,681,643,28,black,'left',515);
+    stamp('TAUBENSPORT',1247,232,381,blue);
+    ctx.drawImage(picture('pit'),1427,315,245,418,1248,286,186,318);
+    text('P1',1532,405,109,red,'center',155,condensed);
+    text('Preisgeld',1532,462,29,black,'center',165,'Georgia');
+    text('3,6 kg',1532,511,41,blue,'center');
+    text('Krümel',1532,551,30,black,'center',152,'Georgia');
+    text(caption,1437,652,30,black,'center',383,condensed);
+    rule(44,683,1584,4);
+    text('KLEINANZEIGEN',45,718,26,red,'left',490,condensed);
+    text('ANZEIGENSCHLUSS IST VOR DER ERSTEN KURVE',1625,716,20,black,'right');
+    classifieds.forEach(([icon,title,line1,line2],i)=>{
+      const x=45+i*531;
+      ctx.strokeStyle=black;ctx.lineWidth=2;ctx.strokeRect(x,731,520,160);
+      engraving(icon,x+6,740,141);
+      text(title,x+153,777,31,i===1?blue:red,'left',354,condensed);
+      text(line1,x+153,822,27,black,'left',354,'Georgia');
+      text(line2,x+153,858,27,black,'left',354,'Georgia');
+    });
+    stamp('MORGEN IN DER BGZ    ·    WER HAT DEN TRAKTOR IN DER BOXENGASSE GEPARKT?',0,903,1672,red);
   }
   function draw(dt,dx,dy) {
     if (!picture('pit').naturalWidth) {
@@ -312,6 +467,7 @@ const motorsport = (() => {
       update(dt,dx,dy);
       track();raceHud();
       if (phase==='finish' && time>1.5) {
+        printIssue();
         phase='paper';
         controls('Revanche','Zeitung anklicken für Box 23');
       }

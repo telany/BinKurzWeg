@@ -15,11 +15,11 @@ const mayor = { x: 856, y: 790, speed: 0, hits: 0, sound: 'lettuce', lines: [
   'Wählen Sie doch einen anderen!', 'Ich hab doch schon den Strunk voll!',
 ] };
 const flowers = [
-  { x: 945, y: 710, color: '#ffa45e', tilt: -1, sound: 'flower', lines: [
+  { x: 995, y: 710, color: '#ffa45e', tilt: -1, sound: 'flower', lines: [
     'Ich hab Albträume von Rasenmähern. Immer dieser Schnitt am Ende!',
     'Ich blüh gleich auf!', 'Hast du ’nen grünen Daumen oder nur die Faust?',
   ] },
-  { x: 555, y: 710, color: '#fffdf5', tilt: 1, sound: 'flower', lines: [
+  { x: 695, y: 710, color: '#fffdf5', tilt: 1, sound: 'flower', lines: [
     'Er liebt mich. Er liebt mich. Ich hör jetzt auf.', 'Mich knickt so schnell keiner!',
     'Kannst du das bitte durch die Blume sagen?', 'Ich bin hier fest verwurzelt.',
   ] },
@@ -41,7 +41,13 @@ const dandelion = { x: 910, y: 875, sound: 'flower', lines: [
 const marketCat = {x:137,y:848,sound:'meow',hit:-Infinity,lines:[
   'Pfoten weg!', 'Du hast noch acht Versuche.', 'Ich kündige. Fang deine Mäuse selbst!',
 ]};
-const targets = [mayor, dandelion, marketCat, ...props];
+const planters = [764,1090].map(x=>({x,y:442,hit:-Infinity,sound:'burst',
+  lines:['Jetzt bin ich bodenständig!', 'Topf war gestern.', 'Ich wollte sowieso umtopfen.']}));
+const basket = {x:450,y:820,hit:-Infinity,sound:'burst',lines:[
+  'Jetzt gibt’s Birnen einzeln!', 'Die rollen mir noch bis zum Brunnen!', 'Das war mein letzter Korb!',
+]};
+const breakables = [...planters,basket];
+const targets = [mayor, dandelion, marketCat, ...props, ...breakables];
 const mower = {x: 1340, y: 710, direction: -1, started: null, sound: 'mower'};
 
 function nextLine(target) {
@@ -59,6 +65,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 function openMarket() {
   cancelAnimationFrame(frame);
   roadTrip.stop();
+  gardenScene.stop();
   motorsport.stop();
   keys.clear();
   pointer = null;
@@ -73,11 +80,9 @@ function openMarket() {
   const [x,y,face] = rooms[room].entries[from] || rooms[room].start;
   Object.assign(player, {x,y,face,stunnedUntil: 0});
   if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
+  if (!from) for (const item of breakables) item.hit=-Infinity;
   prepareRoom(from);
-  if (room === 'obstgarten') {
-    Object.assign(mower, {x:1340, direction:-1, started:null});
-    for (const f of flowers) f.flattened = f.hit = -Infinity;
-  }
+  if (room === 'obstgarten') gardenScene.reset();
   punchUntil = 0;
   flash = null;
   scene.hidden = true;
@@ -119,6 +124,7 @@ function steer(e) {
     y: (e.clientY - box.top) * canvas.height / box.height };
 }
 canvas.onpointerdown = e => {
+  if (room==='obstgarten' && mower.started!==null) return;
   if (room==='stadt') return;
   if (room==='provence') roadTrip.startEngine();
   steer(e);
@@ -129,6 +135,18 @@ canvas.onpointerdown = e => {
   }
   const target=pointer;
   pointer=null;
+  if (room==='obstgarten' && target.x>1235 && target.x<1525 && target.y>538 && target.y<721) {
+    pointer={x:1450,y:710,face:-1,onArrival:punch};
+    return;
+  }
+  const item=room==='markt' && breakables.find(obj=>obj.hit===-Infinity &&
+    Math.abs(target.x-obj.x)<(obj===basket?63:34) &&
+    (obj===basket ? target.y>730 && target.y<850 : target.y>302 && target.y<433) &&
+    Math.hypot(Math.abs(player.x-obj.x)-65,player.y-obj.y)<85);
+  if (item) {
+    player.face=player.x>item.x ? -1 : 1;
+    return;
+  }
   if (interactAt(target.x,target.y)) return;
   // Stop at the foot of the stairs when the clicked step is above the walkable area.
   if (room==='negativ' && target.x>=606 && target.x<=1066 && target.y>537) {
@@ -159,6 +177,7 @@ canvas.ondblclick = e => {
 
 function punch() {
   const now = performance.now();
+  if (room==='obstgarten' && mower.started!==null) return;
   if (room==='motorsport') { motorsport.action(); return; }
   if (room==='provence') { roadTrip.honk(); return; }
   if (room==='stadt') { location.hash='provence'; return; }
@@ -185,17 +204,16 @@ function punch() {
   const candidates = room==='obstgarten' ? [mower,...flowers] : targets;
   const target = candidates.filter(obj => {
     if (obj===mower) return mower.started===null && distance(obj)<130;
-    return obj.hits!==maxHits && !(now-obj.flattened<3500) && distance(obj)<90;
+    if (breakables.includes(obj)) return obj.hit===-Infinity && distance(obj)<85;
+    return obj.hits!==maxHits && distance(obj)<90;
   })
     .sort((a,b) => distance(a) - distance(b))[0];
   if (!target) return;
   flash = { x: player.x + player.face * 76, y: player.y - 47, until: now + 135 };
   target.hit = now;
+  if (target===basket) marketVendor.hit=now;
   if (target === mower) {
-    mower.started = now;
-    speech = {text:'Oh nein. Genau wie im Traum!', x:flowers[mower.direction<0 ? 0 : 1].x,
-      y:510, until:now+1950};
-    gameAudio.hit(mower.sound);
+    gardenScene.start(now);
     return;
   }
   if (target === dandelion) {
@@ -225,36 +243,6 @@ function oval(x, y, rx, ry, color, angle = 0, stroke = true) {
   ctx.fillStyle = color;
   ctx.fill();
   if (stroke) ctx.stroke();
-}
-function flower(f, now) {
-  const elapsed = now - f.hit;
-  const hit = elapsed < 600;
-  ctx.save();
-  ctx.translate(f.x, f.y);
-  const age = now-f.flattened;
-  if (age < 3950) {
-    const rise = clamp((age-3500)/450,0,1);
-    const height = 0.13+0.87*rise+Math.sin(rise*Math.PI)*0.28;
-    ctx.scale(1.15-0.15*rise,height);
-  }
-  ctx.rotate(f.tilt * (0.12 + Math.sin(now/540)*0.065 + (hit ? Math.sin(elapsed/55)*(1-elapsed/600)*0.8 : 0)));
-  ctx.lineWidth = 3.5;
-  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-95); ctx.stroke();
-  oval(-17,-18,11,26,'#85c855',-0.8);
-  oval(17,-26,12,29,'#9bda57',0.7);
-  ctx.translate(0,-103);
-  for (let i=0;i<10;i++) {
-    ctx.rotate(Math.PI/5);
-    oval(0,-38,15,24,f.color);
-  }
-  oval(0,0,34,32,'#ffe341');
-  for (const side of [-1,1]) {
-    oval(side*12,-6,10,hit ? 2 : 10,'white',side*0.25);
-    if (!hit) oval(side*12-f.tilt*4,-5,3,4,'#291729',0,false);
-    oval(side*22,8,6,4,'#ff9870',0,false);
-  }
-  ctx.beginPath(); ctx.moveTo(-10,12); ctx.quadraticCurveTo(0,12-f.tilt*14,10,12); ctx.stroke();
-  ctx.restore();
 }
 function sprite(index,x,y,size,face=1,anchor=0.5) {
   if (!cast.naturalWidth) return;
@@ -475,11 +463,100 @@ function drawBirds(now) {
   }
 }
 
+function brokenBasket(now) {
+  const age=now-basket.hit;
+  if (!Number.isFinite(age) || !backdrop.naturalWidth) return;
+  ctx.save();
+  // Replace only the painted basket, preserving the vendor's hand, skirt and shoes.
+  ctx.save();
+  ctx.clip(new Path2D('M385 749 L407 746 L429 730 L474 730 L493 750 L521 753 L516 812 L509 850 Q476 865 387 850 L383 821Z'));
+  ctx.drawImage(backdrop,557,705,145,160,382,705,145,160);
+  ctx.restore();
+  ctx.strokeStyle='#321627';ctx.lineWidth=3;ctx.lineJoin='round';
+  const t=clamp(age/480,0,1);
+  // Split the original wickerwork along a jagged seam.
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(450+side*(24+23*t),825+9*t-43*4*t*(1-t));
+    ctx.rotate(side*t*0.49);
+    ctx.translate(-450-side*24,-825);
+    ctx.clip(new Path2D('M450 819 L455 827 L446 834 L453 840 L449 852 '+
+      (side<0?'L390 852 L390 806 L418 817Z':'L508 852 L508 806 L483 817Z')));
+    ctx.drawImage(backdrop,390,806,118,46,390,806,118,46);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(453+84*t,778+68*t-104*4*t*(1-t));
+  ctx.rotate(t*2.85);
+  const handle=new Path2D('M-42 15 Q-39 -45 -3 -41 Q33 -39 31 -4');
+  ctx.lineWidth=13;ctx.stroke(handle);
+  ctx.strokeStyle='#e59047';ctx.lineWidth=7;ctx.stroke(handle);
+  ctx.restore();
+  for (const [i,dx,dy] of [[0,-72,885],[1,113,785],[2,202,873]]) {
+    const u=clamp(age/(850+i*190),0,1);
+    const x=450+dx*u*(2-u), floor=820+(dy-820)*u;
+    const bounce=Math.abs(Math.sin(u*Math.PI*3))*(1-u)**2*(114+i*18);
+    oval(x,floor+14,21,5,'#613c2055',0,false);
+    ctx.save();
+    ctx.translate(x,floor-30*(1-u)-bounce);
+    ctx.rotate(Math.sign(dx)*(i+1.5)*Math.PI*u);
+    ctx.stroke(new Path2D('M0 -19 Q-3 -30 5 -34'));
+    oval(9,-29,9,4,'#67ac31',-.45);
+    const pear=new Path2D('M0 -24 C15 -25 9 -10 18 -1 C34 25 -32 26 -18 0 C-9 -12 -15 -23 0 -24Z');
+    ctx.fillStyle=['#e6ec32','#ffdc28','#d9e71b'][i];
+    ctx.fill(pear);ctx.stroke(pear);
+    oval(-9,0,3,6,'#fff8a0',.46,false);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function brokenPlanter(pot,now) {
+  const age=now-pot.hit;
+  if (!Number.isFinite(age)) return;
+  ctx.save();
+  // The unbroken shrubs are painted into the town hall backdrop.
+  ctx.translate(620,250);
+  ctx.strokeStyle='#27151d';ctx.lineWidth=2;ctx.lineJoin='round';
+  const left=pot===planters[0];
+  const wall=ctx.createLinearGradient(0,61,0,158);
+  wall.addColorStop(0,'#ffefd4');wall.addColorStop(1,'#fff8e4');
+  ctx.fillStyle=wall;
+  ctx.fill(new Path2D(left
+    ? 'M115 82 L124 66 L135 54 L162 54 L162 64 L177 66 L177 132 L168 134 L168 159 L118 159Z'
+    : 'M438 91 L450 65 L485 65 L485 83 L499 87 L499 159 L438 159Z'));
+  ctx.stroke(new Path2D(left?'M163 54 L160 157':'M488 73 L487 93'));
+  ctx.fillStyle='#edd0ba';
+  const sill=new Path2D(left?'M112 157 L165 157 L165 175 L112 173Z':'M437 158 L495 158 L495 179 L437 179Z');
+  ctx.fill(sill);ctx.stroke(sill);
+  ctx.translate(pot.x-620,left?178:181);
+  oval(0,0,32,5,'#65312077',0,false);
+  for (let i=0;i<19;i++) {
+    const leaf=i>=8;
+    const t=clamp(age/(460+i*28),0,1);
+    const x=(i%2?1:-1)*(6+(i*(left?19:13))%39);
+    const y=3+(i*(left?17:11))%16;
+    ctx.save();
+    ctx.translate(x*t,y*t-(1-t)*(leaf?75:27)-(40+i%5*11)*4*t*(1-t));
+    ctx.rotate(i*2.7+t*5);
+    if (leaf) oval(0,0,8,4,i%2?'#59a660':'#99ce70');
+    else {
+      ctx.fillStyle=i%2?'#ee7962':'#ffa07a';
+      const chip=new Path2D('M-10 -4 L9 -6 L5 3 L-6 7Z');
+      ctx.fill(chip);ctx.stroke(chip);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function street(now) {
   ctx.save();
+  for (const pot of planters) brokenPlanter(pot,now);
   drawCat(now);
   drawBakerFoot(now);
   drawVendor(now);
+  brokenBasket(now);
   ctx.lineWidth = 3;
   if (now > blinkAt + 165) blinkAt = now + 2000 + Math.random()*3500;
   if (now >= blinkAt || now-bin.hit < 470) {
@@ -605,7 +682,7 @@ function draw(now) {
     return;
   }
   if (dx || dy) pointer = null;
-  if (room==='negativ' && now-kickStart<kickDuration) {
+  if ((room==='negativ' && now-kickStart<kickDuration) || (room==='obstgarten' && mower.started!==null)) {
     dx=dy=0;
     pointer=null;
   }
@@ -613,8 +690,9 @@ function draw(now) {
     dx = pointer.x-player.x; dy = pointer.y-player.y;
     if (Math.hypot(dx,dy)<10) {
       if (pointer.face) player.face=pointer.face;
-      pointer.onArrival?.(now);
+      const onArrival=pointer.onArrival;
       pointer=null; dx=dy=0;
+      onArrival?.(now);
     }
   }
   const stunned = now < player.stunnedUntil;
@@ -624,8 +702,7 @@ function draw(now) {
     const step = dt*365/Math.hypot(dx,dy);
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
     const x = clamp(player.x+dx*step,30,1642);
-    const minY = room==='markt' && x<610 && player.y<540 ? 465 : 395;
-    const y = clamp(player.y+dy*step,minY,922);
+    const y = clamp(player.y+dy*step,395,922);
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
     const exit = rooms[room].exits.find(e => e.reached(player.x,player.y));
