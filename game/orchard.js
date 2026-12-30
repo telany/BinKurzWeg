@@ -8,8 +8,23 @@ const gardenScene=(()=>{
   const gossip={lines:['Guck nicht hin, Hilde. Sie guckt schon.','Die war gestern auch schon so klein.','Wenn die an den Mäher geht, ruf ich den Heinz.']};
   const wig=new Path2D('M88 202L83 40L232 20L253 130L227 219L204 215L198 197L168 190L158 182L141 190L133 201Z');
   let bench,wigAt=-Infinity,near=false;
+  let warning=null, landed=false;
+  const busy=()=>mower.started!==null || warning!==null;
+  function warn(now) {
+    if (busy() || chapters.forestOpen()) return;
+    warning=now;
+    landed=false;
+    keys.clear();
+    pointer=null;
+    player.face=-1;
+    speech.until=0;
+  }
   function benchClick(x,y){
     if(x<85||x>343||y<261||y>473)return false;
+    if(!chapters.forestOpen()){
+      pointer={x:355,y:514,face:-1,onArrival:warn};
+      return true;
+    }
     const left=x<210;
     pointer={x:left?102:324,y:503,face:left?1:-1,onArrival:punch};
     return true;
@@ -27,11 +42,11 @@ const gardenScene=(()=>{
   function parkBench(now,active){
     if(!bench.naturalWidth)return;
     const age=now-wigAt;
-    if(!active&&!near&&player.x<370&&player.y<575){
+    if(!active&&!near&&player.x<370&&player.y<575&&chapters.forestOpen()){
       near=true;
       if(speech.until<now&&age>3500)speech={text:nextLine(gossip),x:325,y:210,until:now+2700};
     }
-    if(player.x>505||player.y>650)near=false;
+    if(player.x>505)near=false;
     ctx.save();
     oval(210,467,137,12,'#484d2644',0,false);
     ctx.translate(72,205);ctx.scale(282/512,282/512);
@@ -64,7 +79,7 @@ const gardenScene=(()=>{
     return s*s*(3-2*s);
   }
   function play(name,rate=1) {
-    if (!clips.has(name)) clips.set(name,effect(name));
+    if (!clips.has(name)) clips.set(name,effect(name,'sound',name==='garden'?gardenLevel:null));
     const a=clips.get(name);
     if (!a.paused && name==='garden') return;
     a.loop=name==='garden';
@@ -74,11 +89,23 @@ const gardenScene=(()=>{
     audioContext?.resume();
     a.play().catch(()=>{});
   }
+  const gardenLevel={level:1};
+  function twilight(dusk) {
+    canvas.style.filter=dusk?'grayscale('+dusk+') brightness('+(1-.52*dusk)+')':'';
+    const level=1-dusk;
+    for (const track of [marketLevel,gardenLevel]) {
+      if (track.level===level) continue;
+      track.level=level;
+      track.move?.(level,0);
+    }
+  }
   function stop() {
+    twilight(0);
     for (const clip of clips.values()) clip.pause();
     pausedAt=null;
   }
   function reset() {
+    warning=null;
     bench=picture('parkbank');near=false;wigAt=-Infinity;
     Object.assign(mower,{x:1340,y:710,direction:-1,started:null});
     for (const f of flowers) f.hit=-Infinity;
@@ -103,6 +130,7 @@ const gardenScene=(()=>{
     } else if (pausedAt!==null) {
       const dt=performance.now()-pausedAt;
       entered+=dt;
+      if(warning!==null)warning+=dt;
       if (mower.started!==null) mower.started+=dt;
       if (mower.started===null || clock<4 || clock>8) play('garden');
       pausedAt=null;
@@ -243,13 +271,63 @@ const gardenScene=(()=>{
       10,21,'#ffa45e',u*7.7+fall*4);
     ctx.restore();
   }
+  const fruit=new Path2D('M0 -24 C15 -25 9 -10 18 -1 C34 25 -32 26 -18 0 C-9 -12 -15 -23 0 -24Z');
+  function pear(x,y,angle,shadow) {
+    ctx.save();
+    ctx.translate(x,y);
+    if(shadow)ctx.scale(1.45,.72);
+    ctx.rotate(angle);
+    ctx.lineWidth=3;
+    ctx.strokeStyle='#271e27';
+    ctx.stroke(new Path2D('M0 -20 Q-4 -31 5 -36'));
+    oval(9,-30,10,5,shadow?'#271e27':'#739c32',-.45);
+    ctx.fillStyle=shadow?'#271e27':'#f3db32';
+    ctx.fill(fruit);ctx.stroke(fruit);
+    if(!shadow)oval(-9,0,3,6,'#fff8a0',.46,false);
+    ctx.restore();
+  }
+  function forestPath(now) {
+    if(warning===null&&!chapters.forestOpen())return;
+    const t=warning===null?10:(now-warning)/1000;
+    if(t<4.2){
+      const first=t<2.5;
+      const x=first?163:267;
+      speech={text:first?'Hinter dem letzten Baum ist Schluss.':'Für die meisten.',x:335,y:232,until:now+50};
+      path('M'+(x-12)+' 225 l12 31 l12 -31','#fffcf0');
+    }
+    const fall=progress(t,4.2,.64);
+    const bounce=progress(t,4.84,.55);
+    const roll=ease(t,5.55,1.65);
+    const y=95+575*fall*fall-48*Math.abs(Math.sin(bounce*Math.PI*2))*(1-bounce);
+    const x=52+163*ease(t,4.73,.65);
+    if(t>=4.84&&!landed&&warning!==null){landed=true;play('rustle',.78);}
+    ctx.save();
+    ctx.globalAlpha=.22+.76*ease(t,4.6,1);
+    pear(x-163*roll,699+11*roll,1.3-7*roll+.13*Math.sin(now/310),true);
+    ctx.restore();
+    pear(x,y,1.3*bounce,false);
+    if(t>=7.2&&warning!==null){
+      warning=null;
+      chapters.openForest();
+      picture('forest');
+    }
+    const dusk=roll*ease(420-player.x,0,365);
+    twilight(dusk);
+  }
   function draw(now,pose,bg) {
     if (pausedAt!==null) now=pausedAt;
     if (mower.started!==null && now-mower.started>15200) reset();
     const active=mower.started!==null;
+    if(!active && !chapters.forestOpen() && warning===null){
+      if(player.x>85 && player.x<345 && player.y<578)warn(now);
+      else if(player.x<175&&!near){
+        near=true;
+        speech={text:'Psst! Komm mal her zu uns.',x:275,y:232,until:now+3000};
+      }
+    }
     const t=active?(now-mower.started)/1000:-100;
     clock=t;
-    const line=speech.until>now?null:dialogue(t,now);
+    const line=speech.until>now||warning!==null?null:dialogue(t,now);
     sound(t,line);
     const zoom=ease(t,1.3,3.8)*(1-ease(t,13.4,1.7));
     const scale=1+zoom*.54;
@@ -258,8 +336,10 @@ const gardenScene=(()=>{
     ctx.scale(scale,scale);
     ctx.translate(-836+zoom*(28+ease(t,6.6,2.6)*116),-470-zoom*95);
     ctx.drawImage(bg,0,0,1672,941);
+    drawDandelions();
     ctx.strokeStyle='#321627';ctx.lineCap='round';ctx.lineJoin='round';
     parkBench(now,active);
+    if(!active)forestPath(now);
     butterfly(now,811,389);
     butterfly(now+1500,1112,480);
     const retry=t>=0 && t<1.6 && t%1<.52;
@@ -300,5 +380,5 @@ const gardenScene=(()=>{
     drawHitFeedback(now);
     ctx.restore();
   }
-  return {draw,reset,start,stop,benchHit,benchClick};
+  return {draw,reset,start,stop,busy,benchHit,benchClick};
 })();

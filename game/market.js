@@ -62,6 +62,11 @@ let frame, previous, pointer, punchUntil = 0, flash, speech;
 let lastAction=0;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
+function enterTownHall() {
+  if (inventory.has('townKey')) location.hash='rathaus';
+  else inventory.notify('Rathaus verschlossen. Der Bürgermeister hat den Schlüssel.');
+}
+
 async function openMarket() {
   hollow.reset();
   hank.leave();
@@ -75,7 +80,16 @@ async function openMarket() {
   keys.clear();
   pointer = null;
   const next = roomName(location.hash.slice(1));
+  if (next==='wald' && !chapters.forestOpen()) {
+    location.replace('#obstgarten');
+    return;
+  }
+  if (next==='einbruch' && location.hash!=='#waschhof') history.replaceState(history.state,'','#waschhof');
   if (location.hash==='#stadt') history.replaceState(history.state,'','#kirchplatz');
+  if (next==='rathaus' && !inventory.has('townKey')) {
+    location.replace('#markt');
+    return;
+  }
   if (next==='hafen' && !storm.unlocked()) {
     location.replace('#kirchplatz');
     return;
@@ -99,7 +113,7 @@ async function openMarket() {
   const [x,y,face] = rooms[room].entries[from] || rooms[room].start;
   Object.assign(player, {x,y,face,stunnedUntil: 0});
   if (!from) livingRoom.reset();
-  if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
+  if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: inventory.has('townKey') ? maxHits : 0, hit: -Infinity});
   if (!from) for (const item of breakables) item.hit=-Infinity;
   prepareRoom(from);
   inventory.sync();
@@ -114,7 +128,7 @@ async function openMarket() {
   previous = performance.now();
   lastAction=previous;
   speech = { text: 'Der da ist der Bürgermeister!', x: 540, y: 546,
-    until: !from && room==='markt' ? previous + 5500 : 0 };
+    until: !from && room==='markt' && mayor.hits<maxHits ? previous + 5500 : 0 };
   frame = requestAnimationFrame(draw);
 }
 window.addEventListener('hashchange', openMarket);
@@ -125,9 +139,10 @@ window.addEventListener('keydown', e => {
   if (market.hidden || market.inert) return;
   if (hank.active()) return;
   if (inventory.active()) return;
-  if (hollow.busy() && e.code!=='Escape') return;
+  if ((hollow.busy() || (room==='obstgarten' && gardenScene.busy())) && e.code!=='Escape') return;
   if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
     if (e.code==='KeyI') { inventory.open(); return; }
+    if (e.code==='KeyE' && room!=='einbruch' && room!=='eingang' && room!=='wald' && pickDandelion()) return;
     if (room==='wald' && e.code==='KeyH') { hank.start(); return; }
     if (room==='wald' && e.code==='KeyE') { inventory.takeSpider(); return; }
   }
@@ -141,7 +156,9 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (e.code==='KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (room==='markt' && Math.hypot(player.x-375,player.y-438)<105) location.hash='kruste';
+    if (room==='markt' && Math.hypot(player.x-849,player.y-438)<105) enterTownHall();
+    else if (room==='rathaus' && Math.hypot(player.x-190,player.y-670)<150) location.hash='markt';
+    else if (room==='markt' && Math.hypot(player.x-375,player.y-438)<105) location.hash='kruste';
     else if (room==='gasse' && Math.hypot(player.x-468,player.y-525)<115) location.hash='wohnzimmer';
     else if (room==='wohnzimmer' && Math.hypot(player.x-130,player.y-602)<145) location.hash='gasse';
     else if (room==='kruste' && player.x<285) location.hash='markt';
@@ -150,7 +167,10 @@ window.addEventListener('keydown', e => {
     e.preventDefault();
     if (!e.repeat) {
       if (room==='motorsport') motorsport.interact();
-      else if (room==='eingang') pickDandelion();
+      else if (room==='eingang') {
+        if (inventory.selected()==='brick') groundsAction();
+        else pickDandelion();
+      }
       else courtyardAction();
     }
     return;
@@ -171,7 +191,7 @@ function steer(e) {
 }
 canvas.onpointerdown = e => {
   if (hollow.busy()) return;
-  if (room==='obstgarten' && mower.started!==null) return;
+  if (room==='obstgarten' && gardenScene.busy()) return;
   if (room==='hafen') { steer(e); storm.select(pointer.x,pointer.y); pointer=null; return; }
   if (room==='kirchplatz') { square.fire(e); return; }
   if (room==='provence') roadTrip.startEngine();
@@ -183,9 +203,16 @@ canvas.onpointerdown = e => {
   }
   const target=pointer;
   pointer=null;
+  if (room==='eingang' && brickFlight) return;
+  if (room!=='einbruch' && pickDandelion(target.x,target.y)) return;
   if (room==='obstgarten' && gardenScene.benchClick(target.x,target.y)) return;
   if (room==='obstgarten' && target.x>1235 && target.x<1525 && target.y>538 && target.y<721) {
     pointer={x:1450,y:710,face:-1,onArrival:punch};
+    return;
+  }
+  if (room==='rathaus' && target.x>994 && target.x<1110 && target.y>412 && target.y<494) {
+    const face=player.x>1052 ? -1 : 1;
+    pointer={x:1052-face*65,y:711,face,onArrival:punch};
     return;
   }
   const item=room==='markt' && breakables.find(obj=>obj.hit===-Infinity &&
@@ -219,7 +246,7 @@ canvas.onpointerup = () => { if (room==='provence' || room==='motorsport') point
 canvas.ondblclick = e => {
   if (room==='provence') { roadTrip.honk(); return; }
   if (e.button!==0 || !canPunch()) return;
-  if ((room==='wohnzimmer'||room==='gasse'||room==='obstgarten') && pointer?.onArrival) return;
+  if ((room==='wohnzimmer'||room==='gasse'||room==='obstgarten'||room==='rathaus') && pointer?.onArrival) return;
   const box=canvas.getBoundingClientRect();
   const dx=(e.clientX-box.left)*canvas.width/box.width-player.x;
   if (Math.abs(dx)>10 && performance.now()>=player.stunnedUntil) player.face=Math.sign(dx);
@@ -238,7 +265,7 @@ const bakeryTargets = [
 function punch() {
   if (hollow.busy()) return;
   const now = performance.now();
-  if (room==='obstgarten' && mower.started!==null) return;
+  if (room==='obstgarten' && gardenScene.busy()) return;
   if (room==='motorsport') { motorsport.action(); return; }
   if (room==='provence') { roadTrip.honk(); return; }
   if (room==='hafen') { location.hash='kirchplatz'; return; }
@@ -251,6 +278,16 @@ function punch() {
   pointer = null;
   punchUntil = now + 165;
   if (room==='wohnzimmer') return livingRoom.hit(now);
+  if (room==='rathaus') {
+    if (player.y<786 && Math.abs(player.x+player.face*65-1052)<90) {
+      deskBellAt=now;
+      gameAudio.hit('desk-bell');
+    } else if (player.y<796 && player.x>340 && player.x<1250) {
+      gameAudio.hit('tin');
+      speech={text:'Für eine Abwahl brauchen Sie Formular 20-B.',x:835,y:305,until:now+3000};
+    }
+    return;
+  }
   if (room==='kruste') {
     const fist = player.x + player.face*65;
     const target = bakeryTargets.reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
@@ -286,7 +323,10 @@ function punch() {
   if (!target) return;
   flash = { x: player.x + player.face * 76, y: player.y - 47, until: now + 135 };
   target.hit = now;
-  if (target===basket) marketVendor.hit=now;
+  if (target===basket) {
+    marketVendor.hit=now;
+    inventory.add('pear');
+  }
   if (target === mower) {
     gardenScene.start(now);
     return;
@@ -297,6 +337,7 @@ function punch() {
   }
   if (target === mayor) mayor.hits++;
   const burst = target === mayor && mayor.hits === maxHits;
+  if (burst) inventory.add('townKey');
   if (target === mayor) {
     mayor.speed = burst ? 0 : player.face * 890;
     mayor.y = clamp(mayor.y + (mayor.y - player.y) * 0.6, 655, 905);
@@ -918,7 +959,7 @@ function draw(now) {
   }
   if (hollow.busy()) dx=dy=0;
   if (dx || dy) pointer = null;
-  if ((room==='lieferhof' && snackVan.busy()) || (room==='eingang' && now-kickStart<kickDuration) || (room==='obstgarten' && mower.started!==null)) {
+  if ((room==='lieferhof' && snackVan.busy()) || (room==='eingang' && (now-kickStart<kickDuration || brickFlight)) || (room==='obstgarten' && gardenScene.busy())) {
     dx=dy=0;
     pointer=null;
   }
@@ -952,7 +993,7 @@ function draw(now) {
     }
     walking = player.x!==startX || player.y!==startY;
     if (!walking) pointer=null;
-    const exit = rooms[room].exits.find(e => e.reached(player.x,player.y));
+    const exit = rooms[room].exits.find(e => exitAvailable(e) && e.reached(player.x,player.y));
     if (exit) { location.hash=exit.to; return; }
   }
   if (walking || stunned || now<=punchUntil) lastAction=now;
@@ -970,6 +1011,7 @@ function draw(now) {
   ctx.strokeStyle='#321627';
   if (backdrop.naturalWidth) ctx.drawImage(backdrop,0,0,1672,941);
   street(now);
+  drawDandelions();
   const actors = [player,dandelion];
   if (mayor.hits < maxHits) actors.push(mayor);
   else leaves(now);

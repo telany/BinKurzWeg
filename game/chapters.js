@@ -1,8 +1,9 @@
 const chapters=(()=>{
-  // Keep the original entry IDs and bkw.chapter keys for existing saves.
+  // The old woodland unlock predates the conversation at the bench.
+  const chapterKey=id=>'bkw.chapter.'+(id==='wald'?'wald.bank':id);
   const list=[
     {title:'Thank God you’re here',tag:'Ein Schlag genügt. Fast.',art:'kapitel-0.webp',
-      scenes:['markt','kruste','lieferhof','gasse','wohnzimmer','obstgarten']},
+      scenes:['markt','rathaus','kruste','lieferhof','gasse','wohnzimmer','obstgarten']},
     {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'coo'},
     {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2.webp',scenes:['einbruch','eingang'],sound:'rustle'},
     {title:'Battlefield V',tag:'Provence · Unternehmen Ackergold',art:'kapitel-3.webp',scenes:['provence','kirchplatz','hafen'],sound:'horn'},
@@ -21,10 +22,10 @@ const chapters=(()=>{
     if(!c||known.has(entry(c)))return;
     known.add(entry(c));
     fresh.add(entry(c));
-    try{localStorage.setItem('bkw.chapter.'+entry(c),'1')}catch{}
+    try{localStorage.setItem(chapterKey(entry(c)),'1')}catch{}
   }
   for(const c of list){
-    try{if(localStorage.getItem('bkw.chapter.'+entry(c))==='1')known.add(entry(c))}catch{}
+    try{if(localStorage.getItem(chapterKey(entry(c)))==='1')known.add(entry(c))}catch{}
   }
 
 
@@ -40,16 +41,18 @@ const chapters=(()=>{
   }
   // The labels mark the actual junctions between worlds.
   const paths=[
-    ['markt','wald','Obstgarten',210,72,'Am linken Rand des Obstgartens beginnt der Wald.','M300 190 Q270 48 102 82'],
+    ['markt','wald','Obstgarten',210,72,'Hör den beiden Omas auf der Bank im Obstgarten zu.','M300 190 Q270 48 102 82'],
     ['markt','einbruch','Gasse',390,71,'Folge der Gasse nach rechts bis zum Waschhof.','M300 190 Q345 40 498 82'],
     ['markt','provence','Traktor',200,310,'Im Obstgarten wartet ein roter Traktor.','M300 190 Q245 345 102 316'],
     ['markt','motorsport','Lieferhof',400,309,'Im Lieferhof führt das Tor mit der Rennflagge zu Box 23.','M300 190 Q365 345 498 316'],
   ];
-  const places={markt:'Markt',wald:'Hanks Wald',einbruch:'Einbruch',provence:'Provence',motorsport:'Box 23'};
+  const places={markt:'Markt',wald:'Hanks Wald',einbruch:'Waschhof',provence:'Provence',motorsport:'Box 23'};
   const visited=new Set();
   for(const id of list.flatMap(c=>c.scenes)){
     try{if(localStorage.getItem('bkw.visited.'+id)==='1')visited.add(id)}catch{}
   }
+  const forestOpen=()=>known.has('wald');
+  if(lastRoom==='wald'&&!forestOpen())lastRoom='obstgarten';
   function visit(id){
     const c=find(id);
     if(!c)return;
@@ -139,7 +142,7 @@ const chapters=(()=>{
       button.innerHTML='<span></span><b></b>';
       button.querySelector('b').textContent=places[entry(c)];
       button.setAttribute('aria-label',places[entry(c)]+' · '+c.title+(open?'':' · Verschlossen'));
-      if(explored(c)){
+      if(open&&explored(c)){
         button.classList.add('bloom');
         button.title='Alle Orte besucht';
       }
@@ -212,5 +215,5 @@ const chapters=(()=>{
     if(from==='motorsport' && to==='lieferhof')return false;
     return find(from)!==find(to);
   }
-  return {cancel,show,visit,needsIntro};
+  return {cancel,show,visit,needsIntro,forestOpen,openForest:()=>unlock(find('wald'))};
 })();

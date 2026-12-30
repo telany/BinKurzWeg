@@ -1,5 +1,13 @@
 const inventory = (() => {
   const catalog = {
+    townKey: {
+      name:'Rathausschlüssel', description:'Vom Bürgermeister persönlich. In zwanzig Raten.',
+      icon:'<path stroke="#b87726" stroke-width="8" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path stroke="#ffda68" stroke-width="4" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path fill="#95c844" d="M5 18Q0 5 11 6Q19-2 23 9Q32 14 23 23Q12 30 5 18Z"/><circle cx="15" cy="15" r="5" fill="#ffe17a"/>',
+    },
+    pear: {
+      name:'Birne', description:'Die einzige aus dem Korb ohne Druckstelle.',
+      icon:'<path d="M24 13Q23 6 29 3" stroke="#925329" stroke-width="3"/><path fill="#79ac39" d="M24 10Q12 12 10 3Q21 2 24 10Z"/><path fill="#d6de46" d="M24 11C15 11 19 19 12 25C3 35 12 45 24 44S44 35 36 25C29 18 33 11 24 11Z"/><path d="M15 34Q14 31 18 27" stroke="#fff7a4" stroke-width="3"/>',
+    },
     glubschi: {
       name:'Glubschi', description:'Einmal antippen, bitte.',
       icon:'<path d="M17 23 9 11 3 33m15-7L8 21 5 39m26-16 8-12 6 22M30 26l10-5 3 18"/><circle cx="24" cy="23" r="13" fill="#faf6eb"/><circle cx="24" cy="24" r="7" fill="#191523"/><circle cx="22" cy="21" r="2" fill="white" stroke="none"/>',
@@ -20,8 +28,13 @@ const inventory = (() => {
       },
       icon:'<g stroke="#ffcb63"><circle cx="23" cy="26" r="15" stroke-width="6"/><circle cx="23" cy="26" r="15" stroke="#996127"/><path fill="#fff5c3" d="M35 2l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></g>',
     },
+    brick: {
+      use() { close(); select('brick'); },
+      name:'Ziegelstein', description:'Ein loser Ziegel aus dem Waschhof.',
+      icon:'<g stroke="#321d30" stroke-width="2"><path fill="#b95641" d="M3 21 32 23v15L3 36Z"/><path fill="#773649" d="M32 23 45 13v15L32 38Z"/><path fill="#eb9461" d="M3 21 16 11 45 13 32 23Z"/><path d="M15 22l-2 4 3 3-2 4M14 17l4-3m5 4 4-3m5 4 4-3"/></g>',
+    },
     dandelion: {
-      name:'Löwenzahn', description:'Am Weg zur Nervenheilanstalt gepflückt.',
+      name:'Löwenzahn', description:'Der wächst wirklich überall.',
       icon:'<g stroke="#98bc48"><path d="M25 43Q29 28 23 16" stroke-width="4"/><path fill="#749533" d="M24 43 9 37l5-1-9-10 12 4-1-5zM26 43l7-15 1 5 10-9-4 12 4-1z"/></g><path fill="#ffda28" stroke="#f49b15" d="M9 15l5-2-4-6 8 3 1-7 5 6 5-6 1 7 8-3-4 7 5 1q-15 16-30 0Z"/>',
     },
     key: {
@@ -44,9 +57,9 @@ const inventory = (() => {
     document.querySelector('#hank').setAttribute('aria-label',
       ring ? 'Hank den Jahresring zeigen' : 'Mit Hank reden');
     if (!id) return;
-    action.textContent = ring ? 'Ring → Hank ×' : 'Glubschi → Baum ×';
+    action.textContent = id==='brick' ? 'Ziegel → Fenster ×' : ring ? 'Ring → Hank ×' : 'Glubschi → Baum ×';
     action.setAttribute('aria-label',catalog[id].name+' abwählen');
-    document.querySelector(ring ? '#hank' : '#hollow').focus({preventScroll:true});
+    (id==='brick' ? canvas : document.querySelector(ring ? '#hank' : '#hollow')).focus({preventScroll:true});
   }
   action.onclick = () => {
     select(null);
@@ -56,13 +69,20 @@ const inventory = (() => {
   const storage = 'bkw.inventory';
   const items = new Set();
   let given = false;
-  let pickedFlowerX = null;
+  let flowers = {};
+  let brokenWindow = null;
   try {
     const saved = JSON.parse(localStorage.getItem(storage));
     // Older games stored just the item list.
     const list = Array.isArray(saved) ? saved : saved?.items;
     if (Array.isArray(list)) for (const id of list) if (Object.hasOwn(catalog,id)) items.add(id);
-    if (items.has('dandelion')) pickedFlowerX = saved.pickedFlowerX;
+    if (items.has('dandelion')) {
+      flowers = saved.flowers ?? {eingang:saved.pickedFlowerX ?? 472};
+    }
+    if (Number.isInteger(saved?.brokenWindow)) {
+      brokenWindow = saved.brokenWindow;
+      items.delete('brick');
+    }
     given = saved?.ringGiven === true;
     if (given) items.delete('annualRing');
   } catch { /* Continue with a session-only inventory. */ }
@@ -79,7 +99,7 @@ const inventory = (() => {
     pickup.hidden = room !== 'wald' || items.has('glubschi');
   }
   function save() {
-    try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,pickedFlowerX})); } catch {}
+    try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow})); } catch {}
     sync();
   }
   function giveRing() {
@@ -96,9 +116,18 @@ const inventory = (() => {
     notify(message ?? catalog[id].name + ' eingesteckt!');
   }
   function pickDandelion(x) {
-    if (items.has('dandelion')) return;
-    pickedFlowerX = x;
-    add('dandelion','Löwenzahn gepflückt!');
+    if (Object.hasOwn(flowers,room)) return;
+    flowers[room] = x;
+    items.add('dandelion');
+    save();
+    const count = Object.keys(flowers).length;
+    notify(count===1 ? 'Löwenzahn gepflückt!' : 'Schon wieder Löwenzahn! × '+count);
+  }
+  function breakWindow(index) {
+    if (!items.delete('brick')) return;
+    brokenWindow = index;
+    select(null);
+    save();
   }
   function takeSpider() {
     if (room !== 'wald' || items.has('glubschi')) return;
@@ -108,7 +137,7 @@ const inventory = (() => {
     canvas.focus({preventScroll:true});
   }
   function open() {
-    if (hollow.busy()) return;
+    if (hollow.busy() || (room==='eingang' && brickFlight)) return;
     select(null);
     keys.clear();
     pointer = null;
@@ -116,13 +145,17 @@ const inventory = (() => {
     if (!items.size) list.textContent = 'Deine Tasche ist noch leer.';
     for (const id of items) {
       const item = catalog[id];
-      const use = id==='annualRing' && room!=='wald' ? null : item.use;
+      const usable = (id!=='annualRing' || room==='wald') && (id!=='brick' || room==='eingang');
+      const use = usable ? item.use : null;
       const row = document.createElement(use ? 'button' : 'div');
       let description = item.description;
+      if (id==='brick' && use) description = 'Auswählen und ein beleuchtetes Fenster anklicken.';
+      if (id==='dandelion') description = Object.keys(flowers).map(id=>rooms[id]?.name).filter(Boolean).join(' · ');
+      const name = id==='dandelion' ? item.name+' × '+Object.keys(flowers).length : item.name;
       if (id==='glubschi' && room==='wald') description = 'Auswählen und dann den Baum anklicken.';
       if (id==='annualRing' && use) description += ' Auswählen und Hank anklicken.';
       row.innerHTML = '<svg aria-hidden="true" viewBox="0 0 48 48">' + item.icon + '</svg>' +
-        '<span><strong>' + item.name + '</strong><br>' + description + '</span>';
+        '<span><strong>' + name + '</strong><br>' + description + '</span>';
       if (use) row.onclick = use;
       list.append(row);
     }
@@ -146,7 +179,9 @@ const inventory = (() => {
     add, has:id=>items.has(id), sync, open, takeSpider, notify,
     active:()=>bag.open,
     selected:()=>selected,
-    pickDandelion, pickedFlowerX:()=>pickedFlowerX,
+    pickDandelion, pickedFlowerX:()=>flowers[room],
+    breakWindow, brokenWindow:()=>brokenWindow,
+    brickFound:()=>brokenWindow!==null || items.has('brick'),
     giveRing, ringFound:()=>given || items.has('annualRing'),
     deselect:()=>select(null),
     leave() {

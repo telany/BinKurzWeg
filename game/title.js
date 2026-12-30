@@ -127,6 +127,7 @@ const provenceMusic=(()=>{
 })();
 
 let marketMusic, titleMusic, forestMusic;
+const marketLevel = {level:1};
 const forestLevel = {level:1};
 function softenForestMusic(talking) {
   forestLevel.level = talking ? .32 : 1;
@@ -144,7 +145,7 @@ function syncMusic() {
 
   const clip=forest ? (forestMusic ??= effect('prim','music',forestLevel))
                    : title ? (titleMusic ??= effect('rise','music'))
-                   : (marketMusic ??= effect('market-music','music'));
+                   : (marketMusic ??= effect('market-music','music',marketLevel));
   clip.loop=true;
   if (audioContext?.state==='suspended' && navigator.userActivation?.hasBeenActive!==false) {
     audioContext.resume();
@@ -237,6 +238,7 @@ function roomName(id) {
   switch(id){
     case 'stadt': return 'kirchplatz';
     case 'wursthausen': return 'markt';
+    case 'waschhof':
     case 'ausbruch': return 'einbruch';
     case 'negativ': return 'eingang';
     default: return id;

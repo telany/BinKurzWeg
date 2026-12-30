@@ -308,6 +308,7 @@ function draw(dt){
   landscape(c,seconds);
   drawPots();
   for(const e of enemies)drawEnemy(e);
+  drawDandelions();
   for(const f of fx)label(f.text,f.x,f.y-(t-f.at)*120,54,'#ffde65');
   c.restore();
   if(flash>0||help?.revive){
@@ -342,13 +343,20 @@ function fire(event){
   const x=(event.clientX-r.left)*1672/r.width,y=(event.clientY-r.top)*941/r.height;
   const target=enemies.find(e=>e.down===null&&t>=e.born&&Math.abs(x-e.x-e.side*e.w*.5)<e.w*.55&&y>e.y-e.w*1.05&&y<e.y+4);
   const pot=pots.find(p=>!p.bits&&c.isPointInPath(p.mask,x,y));
+  const [cx,cy,size]=flowerSpots.kirchplatz[0];
+  const hitFlower=inventory.pickedFlowerX()==null &&
+    ((x-cx)/(23*size))**2+((y-cy-9*size)/(30*size))**2<=1;
   if(mode==='ready'){
-    if(!target&&!pot)return;
+    if(!target&&!pot&&!hitFlower)return;
     front();mode='play';hint.textContent='Rotes Ausrufezeichen? Gleich schießt er!';
   }
   sound('schuss',.97+.08*Math.random());
   ammo--;
-  if(pot)smash(pot);
+  if(hitFlower){
+    inventory.pickDandelion(cx);
+    sound('flower');
+    fx.push({x:cx,y:cy,text:'✿',at:t});
+  }else if(pot)smash(pot);
   else if(target){
     target.down=t;
     const n=target.w<100?30:target.w<130?20:10;

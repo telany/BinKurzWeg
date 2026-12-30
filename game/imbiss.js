@@ -121,6 +121,7 @@ const snackVan=(()=>{
     ctx.scale(1+zoom*1.78,1+zoom*1.78);
     ctx.translate(-836,-470+zoom*61);
     ctx.drawImage(bg,0,0,1672,941);
+    drawDandelions();
     oval(837,611,362,26,'#73393044',0,false);
     ctx.save();
     ctx.translate(440,118);ctx.scale(.5,.5);
