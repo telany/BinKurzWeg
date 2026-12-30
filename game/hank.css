@@ -1,0 +1,64 @@
+#hank {
+  position:absolute; left:12%; width:8%; top:calc((100% - var(--bar)) * .2);
+  height:calc((100% - var(--bar)) * .41); padding:0;
+  background:none; outline:none;
+}
+#hank span {
+  position:absolute; left:85%; top:3%; white-space:nowrap; padding:.4em .8em;
+  background:#fff5da; color:#201f24; border-radius:1em 1em 1em .1em;
+  font:700 clamp(13px,1.5cqw,20px) Georgia,serif;
+  box-shadow:0 2px 6px #0009; opacity:0;
+}
+#hank.marked span, #hank:is(:hover,:focus-visible) span { opacity:1 }
+#hank:is(:hover,:focus-visible) span { background:#ffc89b }
+#hollow {
+  position:absolute; left:28%; width:19%; top:calc((100% - var(--bar)) * .16);
+  height:calc((100% - var(--bar)) * .49); background:none; outline:none;
+}
+#hollow span {
+  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
+  font:700 clamp(12px,1.35cqw,19px) Georgia,serif; color:#201f24;
+  background:#fff5da; box-shadow:0 2px 6px #0009; border-radius:1em;
+  padding:.42em .76em; opacity:0;
+}
+#hollow:is(:hover,:focus-visible) span, #hollow.marked span { opacity:1 }
+#hollow:is(:hover,:focus-visible) span { background:#ffc89b }
+@container (max-width:680px) {
+  #hollow span { left:10%; bottom:10%; font-size:11px }
+}
+#market.searching :is(#hollow,#hank,#take-spider), #market:has(#conversation[open]) :is(#hollow,#take-spider) { visibility:hidden }
+#market:has(#conversation[open]) :is(#hank,#forest-chat) { visibility:hidden }
+#conversation {
+  width:min(55vw,43rem); max-height:94dvh; margin:4dvh 6vw auto auto;
+  padding:clamp(14px,2.1vw,30px); background:#17161bf7; color:#fff6e3;
+  border:1px solid #fff3cf80; box-shadow:0 12px 45px #0009;
+  border-radius:1.6em .55em 1.5em .7em;
+  font-size:clamp(15px,min(1.6vw,3.3dvh),21px);
+}
+#conversation::backdrop { background:linear-gradient(90deg,transparent 15%,#08061140 45%,#08061180) }
+#conversation header { display:flex; align-items:center; gap:.7em }
+#speaker { margin-right:auto; font:bold 1.4em Georgia,serif; color:#ffda99 }
+#conversation button {
+  margin:0; color:inherit; background:none; text-align:left; font-weight:500;
+  outline-offset:-2px; touch-action:manipulation;
+}
+#conversation #repeat-line[hidden] { display:none }
+#conversation header button { font-size:.85em; padding:.3em .55em }
+#conversation #end-talk { font-size:1.5em; line-height:1; padding:.2em }
+#spoken { font:1.22em/1.35 Georgia,serif; margin:.6em 0 1em }
+#replies { display:grid; gap:.42em; counter-reset:choice }
+#conversation #replies button {
+  display:flex; gap:.7em; align-items:baseline; background:#ffffff0d; padding:.58em .72em;
+}
+#replies button::before { counter-increment:choice; content:counter(choice) "."; color:#ffda99; font-weight:bold }
+#conversation button:is(:hover,:focus-visible), #conversation #replies button:is(:hover,:focus-visible) {
+  background:#ffdfaa20; outline:2px solid #ffda99;
+}
+@media (max-width:680px) {
+  #conversation { width:95vw; margin:auto; font-size:15px }
+}
+@media (max-height:440px) {
+  #conversation { width:69vw; margin:auto 2vw auto auto; font-size:14px; padding:10px }
+  #spoken { font-size:1.08em; margin:.3em 0 .6em }
+  #conversation #replies button { padding:.34em .6em }
+}

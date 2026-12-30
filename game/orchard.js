@@ -1,6 +1,60 @@
 // The orchard scene runs on the game clock. Times are seconds relative to the first failed start.
 const gardenScene=(()=>{
   const pink={x:390,y:710,color:'#ff91ba'};
+  const ladies=[
+    {x:157,lines:['Die ist bestimmt wieder aus dem Internet.','Meine Dauerwelle ist auf der Flucht!','Erna, halt mal kurz meine Haare!']},
+    {x:261,lines:['Also früher hat man noch geklingelt.','Das schreib ich der Gemeinde!','Hilde, die kennt mich gar nicht!']}
+  ];
+  const gossip={lines:['Guck nicht hin, Hilde. Sie guckt schon.','Die war gestern auch schon so klein.','Wenn die an den Mäher geht, ruf ich den Heinz.']};
+  const wig=new Path2D('M88 202L83 40L232 20L253 130L227 219L204 215L198 197L168 190L158 182L141 190L133 201Z');
+  let bench,wigAt=-Infinity,near=false;
+  function benchClick(x,y){
+    if(x<85||x>343||y<261||y>473)return false;
+    const left=x<210;
+    pointer={x:left?102:324,y:503,face:left?1:-1,onArrival:punch};
+    return true;
+  }
+  function benchHit(now){
+    const x=player.x+player.face*65;
+    if(player.y>555||x<82||x>350)return false;
+    const lady=ladies[x<210?0:1];
+    wigAt=now;
+    flash={x:lady.x,y:350,until:now+130};
+    speech={text:nextLine(lady),x:325,y:126,until:now+2450};
+    gameAudio.hit('rustle',1.25);
+    return true;
+  }
+  function parkBench(now,active){
+    if(!bench.naturalWidth)return;
+    const age=now-wigAt;
+    if(!active&&!near&&player.x<370&&player.y<575){
+      near=true;
+      if(speech.until<now&&age>3500)speech={text:nextLine(gossip),x:325,y:210,until:now+2700};
+    }
+    if(player.x>505||player.y>650)near=false;
+    ctx.save();
+    oval(210,467,137,12,'#484d2644',0,false);
+    ctx.translate(72,205);ctx.scale(282/512,282/512);
+    if(age<940){
+      ctx.save();
+      const cutout=new Path2D();cutout.rect(0,0,512,512);cutout.addPath(wig);
+      ctx.clip(cutout,'evenodd');ctx.drawImage(bench,0,0);ctx.restore();
+      ctx.save();ctx.clip(wig);
+      ctx.strokeStyle='#19131b';ctx.lineWidth=6;
+      oval(156,211,61,64,'#ffb380');
+      ctx.restore();
+      const u=age/940;
+      ctx.save();ctx.translate(162+58*Math.sin(u*Math.PI),188-4*u*(1-u)*158);
+      ctx.rotate(.44*Math.sin(2*Math.PI*u));ctx.translate(-162,-188);
+      ctx.clip(wig);ctx.drawImage(bench,0,0);ctx.restore();
+    }else ctx.drawImage(bench,0,0);
+    const look=clamp((player.x-213)/80,-1,1);
+    for(const [x,y] of [[154,212],[182,214],[300,212],[325,211]]){
+      oval(x,y,10,6,'#fffaf1',0,false);
+      oval(x+look*5,y+2,3.8,3.8,'#17101c',0,false);
+    }
+    ctx.restore();
+  }
   const cut=4.9;
   const clips=new Map();
   let entered,previous,clock,spoken,pausedAt;
@@ -25,6 +79,7 @@ const gardenScene=(()=>{
     pausedAt=null;
   }
   function reset() {
+    bench=picture('parkbank');near=false;wigAt=-Infinity;
     Object.assign(mower,{x:1340,y:710,direction:-1,started:null});
     for (const f of flowers) f.hit=-Infinity;
     entered=performance.now();spoken=null;previous=-10;
@@ -204,6 +259,7 @@ const gardenScene=(()=>{
     ctx.translate(-836+zoom*(28+ease(t,6.6,2.6)*116),-470-zoom*95);
     ctx.drawImage(bg,0,0,1672,941);
     ctx.strokeStyle='#321627';ctx.lineCap='round';ctx.lineJoin='round';
+    parkBench(now,active);
     butterfly(now,811,389);
     butterfly(now+1500,1112,480);
     const retry=t>=0 && t<1.6 && t%1<.52;
@@ -244,5 +300,5 @@ const gardenScene=(()=>{
     drawHitFeedback(now);
     ctx.restore();
   }
-  return {draw,reset,start,stop};
+  return {draw,reset,start,stop,benchHit,benchClick};
 })();

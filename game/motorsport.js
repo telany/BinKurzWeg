@@ -20,7 +20,17 @@ const motorsport = (() => {
   let phase, step, time, message, position, speed, distance, cars, bumps, brakes, elapsed;
   let collision, motor, rivalSprites, brakeButton;
   let returnRoom='stadt';
-  link.onclick=()=>{ location.hash=room==='stadt'?'motorsport':returnRoom; };
+  let tanya;
+  const pitArt=['garage','pit-tanya','pit-walk','charlie','ready'];
+  link.onclick=()=>{
+    if (room==='motorsport' && phase!=='pit') {
+      stop();
+      pointer=null;
+      prepare();
+      return;
+    }
+    location.hash=room==='stadt'?'motorsport':returnRoom;
+  };
   function controls(label,hint) {
     button.hidden=phase==='pit' && step<3;
     button.textContent=label;
@@ -32,9 +42,11 @@ const motorsport = (() => {
     link.hidden=room!=='stadt' && room!=='motorsport';
     link.querySelector('strong').textContent=room==='stadt'?'Box 23':returnRoom==='lieferhof'?'Lieferhof':'Kirchplatz';
     if (room!=='motorsport') return;
-    picture('ready');picture('racer');picture('circuit');picture('press');
+    pitArt.forEach(name=>picture(name));
+    picture('gt23');picture('racer');picture('circuit');picture('press');
     phase='pit';step=0;time=0;message=null;
-    controls('Tipp','Box 23 · Werkzeug, Rad und Lany anklicken oder E');
+    tanya={x:340,y:880,face:1,path:null,stride:0,kneel:0};
+    controls('Tipp','Zum Laufen klicken · Aufgabe anklicken oder E');
   }
   function stop() {
     motor?.stop();
@@ -70,11 +82,12 @@ const motorsport = (() => {
     message={name,text,until:time+duration};
   }
   function startRace() {
-    if (!['circuit','racer'].every(n=>picture(n).naturalWidth)) {
+    if (!['circuit','racer','gt23'].every(n=>picture(n).naturalWidth)) {
       say('Lany','Moment, die Strecke wird noch aufgebaut …');
       return;
     }
     phase='count';time=0;message=null;
+    link.querySelector('strong').textContent='Box 23';
     position=speed=distance=bumps=brakes=elapsed=0;
     collision=brakeButton=-10;
     cars=[0,-.58,.48,.04,-.61,.62,0].map((lane,i)=>({
@@ -107,17 +120,117 @@ const motorsport = (() => {
       startRace();
       return false;
     }
-    const selected=x<220 && y>400 ? 0 : Math.hypot(x-864,y-705)<123 ? 1 :
+    if (step===3) return false;
+    const selected=x<220 && y>745 ? 0 : Math.hypot(x-864,y-705)<123 ? 1 :
       x>567 && x<851 && y>266 && y<553 ? 2 : x>448 && x<1510 && y>315 && y<850 ? 3 : -1;
     if (selected===step) {
-      const job=jobs[step++];
-      say(job[3],job[4]);
-      if (step===2) sfx('tin',1.6);
-      if (step===3) controls('Start','Wagen anklicken oder Leertaste');
+      const [tx,ty,face]=[[398,926,-1],[545,905,1],[496,792,1]][step];
+      tanya.path={x:tx,y:ty,face};
     } else if (selected===2) say('Lany','Ich hab einen Führerschein. Für Einkaufswagen.');
     else if (selected===0) say('Tanya','Den hab ich schon.');
-    else action();
+    else tanya.path={x,y};
     return false;
+  }
+  // Keep the boots in front of the car, with extra depth beside the rear wing.
+  function floorAt(x) {
+    return Math.max(655,815-(x-150),Math.min(865,680+(x-360)*.38));
+  }
+  function walk(dt,dx,dy) {
+    const t=tanya;
+    if (dx || dy) t.path={x:t.x+dx*480*dt,y:t.y+dy*310*dt};
+    if (!t.path) return false;
+    const x=Math.max(150,Math.min(1520,t.path.x));
+    const y=Math.max(floorAt(x),Math.min(926,t.path.y));
+    const dist=Math.hypot(x-t.x,y-t.y);
+    const fraction=Math.min(1,480*dt/(dist || 1));
+    if (x!==t.x) t.face=Math.sign(x-t.x);
+    t.x+=(x-t.x)*fraction;
+    t.y=Math.max(floorAt(t.x),t.y+(y-t.y)*fraction);
+    t.stride+=dist*fraction;
+    if (fraction===1 || !dist) {
+      const {face}=t.path;
+      t.path=null;
+      if (face) {
+        t.face=face;
+        const job=jobs[step++];
+        say(job[3],job[4]);
+        t.kneel=time+.68;
+        if (step===2) sfx('tin',1.6);
+        if (step===3) controls('Start','Wagen anklicken oder Leertaste');
+        return false;
+      }
+    }
+    return dist>0;
+  }
+  function drawDriver(moving) {
+    const t=tanya, scale=(t.y-300)/410;
+    const pose=moving?Math.floor(t.stride/79)%6:time<t.kneel?5:0;
+    // Align each frame at the hips and the sole of the supporting boot.
+    const cx=moving?[242,754,1268,242,754,1268][pose]:pose===5?1215:252;
+    const feet=moving?(pose<3?487:1001):pose===5?999:494;
+    ctx.save();
+    ctx.translate(t.x,t.y);
+    ctx.scale(scale*t.face,scale);
+    oval(-12,-5,106,13,'#160d2880',0,false);
+    const sx=pose%3*512,sy=pose<3?0:512;
+    ctx.drawImage(picture(moving?'pit-walk':'pit-tanya'),sx,sy,512,512,sx-cx,sy-feet,512,512);
+    ctx.restore();
+  }
+  function drawCharlie() {
+    const cycle=time%9, back=cycle>=4.5, beat=cycle%4.5;
+    const progress=Math.min(1,beat/1.1);
+    const x=back?1536+54*progress:1590-54*progress;
+    const frame=progress===1?0:[1,0,2,0][Math.floor(progress*8)%4];
+    ctx.save();
+    ctx.translate(x,539+(x-1560)*.05-Math.abs(Math.sin(progress*Math.PI*4))*4);
+    ctx.scale(back?-1:1,1);
+    const offset=[322,360,301][frame];
+    ctx.drawImage(picture('charlie'),frame*724,0,724,724,-offset*.25,-175,181,181);
+    if (frame!==2 && (time%5.3>4.76 || time%8.7>8.38)) {
+      const eye=(frame?1032-724:356)-offset;
+      ctx.drawImage(picture('charlie'),1696,115,91,64,eye*.25-12,-146,23,16);
+    }
+    ctx.restore();
+  }
+  function watchDriver() {
+    const gaze=Math.tanh((tanya.x-710)/275);
+    const up=time<tanya.kneel && !tanya.path?3:0;
+    ctx.save();
+    // Cover the open smile below the nostrils, keeping the blush at both sides.
+    const muzzle=ctx.createRadialGradient(698,439,4,698,439,19);
+    muzzle.addColorStop(0,'#fff2f7');
+    muzzle.addColorStop(.72,'#fce5ee');
+    muzzle.addColorStop(1,'#ffe0ed00');
+    oval(698,439,20,19,muzzle,0,false);
+    ctx.fillStyle='#ffedf4';
+    ctx.fill(new Path2D('M688 423 Q698 427 710 425 L711 437 Q705 451 695 448 Q688 441 688 423'));
+    ctx.lineCap='round';
+    ctx.strokeStyle='#462039';ctx.lineWidth=2.3;
+    ctx.stroke(new Path2D('M690 434 Q696 432 702 435 Q706 437 709 433'));
+    ctx.translate(710,411);ctx.rotate(.29);
+    for (const side of [-1,1]) {
+      ctx.save();
+      ctx.translate(side*19,0);
+      ctx.scale(side<0 ? .73 : 1,1);
+      oval(0,0,13.8,13.5,'#ffecf1',0,false);
+      const lid=side<0?'M-13 0 Q-3 -3 12 1':'M-13 -2 Q0 -10 13 -7';
+      const eye=new Path2D(lid+' Q14 13 1 13 Q-12 13 -13 '+(side<0?0:-2));
+      ctx.fillStyle='#fffafd';ctx.fill(eye);
+      ctx.save();ctx.clip(eye);
+      const x=gaze*5;
+      oval(x,up,8.4,11,'#220d38',0,false);
+      oval(x,up+4,7.3,6,'#8e35b4',0,false);
+      oval(x,up,5.6,7,'#210c38',0,false);
+      oval(x+2,up+1,2.7,2.8,'white',0,false);
+      oval(x-2,up+7,1.4,1.2,'#ff9fea',0,false);
+      ctx.restore();
+      ctx.strokeStyle='#241129';ctx.lineWidth=2.6;
+      ctx.stroke(new Path2D(lid));
+      ctx.lineWidth=1.8;
+      ctx.stroke(new Path2D(side<0?'M-11 -7 Q-4 -8 10 -4':'M-10 -10 Q1 -17 10 -12'));
+      ctx.restore();
+    }
+    ctx.restore();
   }
   function box(x,y,w,h,color,r=14) {
     ctx.fillStyle=color;
@@ -136,7 +249,7 @@ const motorsport = (() => {
     text(line,510,y+53,30,'white','left',812);
   }
   function garage(seated=false) {
-    ctx.drawImage(picture(seated?'ready':'pit'),0,0,1672,941);
+    ctx.drawImage(picture(seated?'ready':'garage'),0,0,1672,941);
     // Both views share the same angled fascia. Keep its lettering editable.
     ctx.save();
     ctx.fillStyle='#dc1065';
@@ -148,9 +261,14 @@ const motorsport = (() => {
     ctx.fillText('WER SPÄTER BREMST, FÄHRT LÄNGER SCHNELL',0,8,399);
     ctx.restore();
   }
-  function drawPit() {
+  function drawPit(dt,dx,dy) {
+    const moving=step<3 && walk(dt,dx,dy);
     const seated=step===3 && picture('ready').naturalWidth;
     garage(seated);
+    // The cockpit illustration still contains the original stationary bird.
+    if (seated) ctx.drawImage(picture('garage'),1480,332,192,218,1480,332,192,218);
+    drawCharlie();
+    if (!seated) watchDriver();
     for (const [i,[x,y]] of jobs.entries()) {
       if (seated && i<3) continue;
       if (i>step && (i===3 || !hints.checked)) continue;
@@ -164,9 +282,11 @@ const motorsport = (() => {
       oval(1565,552,24,24,ink,0,false);
       text('+',1565,563,34,'white','center');
     }
-    box(519,846,634,72,'#0b1026eb');
-    text(step===3?'BEREIT':step+' / 3',552,893,29,'#ff82b8');
-    text(jobs[step][2],706,893,32);
+    if (!seated) drawDriver(moving);
+    const panel=seated ? 519 : tanya.x>836 ? 38 : 1000;
+    box(panel,846,634,72,'#0b1026eb');
+    text(step===3?'BEREIT':step+' / 3',panel+33,893,29,'#ff82b8');
+    text(jobs[step][2],panel+187,893,32);
     dialogue(seated?191:45);
   }
 
@@ -207,7 +327,7 @@ const motorsport = (() => {
     layer.width=500;layer.height=340;
     const c=layer.getContext('2d');
     c.filter='hue-rotate('+tint+'deg)';
-    c.drawImage(picture('racer'),260,10,1150,920,0,0,500,340);
+    c.drawImage(picture(tint?'racer':'gt23'),260,10,1150,920,0,0,500,340);
     if (tint) {
       c.filter='none';
       c.fillStyle=ink;c.fillRect(212,224,76,45);
@@ -455,13 +575,14 @@ const motorsport = (() => {
     stamp('MORGEN IN DER BGZ    ·    WER HAT DEN TRAKTOR IN DER BOXENGASSE GEPARKT?',0,903,1672,red);
   }
   function draw(dt,dx,dy) {
-    if (!picture('pit').naturalWidth) {
+    if (!picture('pit').naturalWidth || (phase==='pit' &&
+        !pitArt.every(name=>picture(name).naturalWidth))) {
       ctx.fillStyle=ink;ctx.fillRect(0,0,1672,941);
       text('Box 23 …',836,470,40,'white','center');return;
     }
     time+=dt;
     ctx.save();
-    if (phase==='pit') drawPit();
+    if (phase==='pit') drawPit(dt,dx,dy);
     else if (phase==='paper') paper();
     else {
       update(dt,dx,dy);

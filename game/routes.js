@@ -92,7 +92,7 @@ function prepareRoom(from) {
   if (room==='einbruch' && from!=='eingang') {
     washStarted=null;
     keyVisible=false;
-    hasKey=false;
+    hasKey=inventory.has('key');
   }
   if (room==='eingang') {
     kickStart=-Infinity;
@@ -111,7 +111,7 @@ function prepareRoom(from) {
   help.removeAttribute('title');
   help.innerHTML='<kbd>WASD</kbd> / Pfeile · Zum Laufen ziehen' +
     (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='einbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
-  if(room==='gasse')picture('stube');
+  if(room==='gasse'){picture('stube');streetCrew.prepare();}
   if(room==='wohnzimmer'){sootAt=-Infinity;livingRoom.prepare();}
   if(room==='gasse'||room==='wohnzimmer')help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Haustür');
   if(room==='lieferhof')snackVan.reset();
@@ -125,6 +125,7 @@ function prepareRoom(from) {
 }
 
 function accessible(x,y) {
+  if(room==='gasse')return streetCrew.accessible(x,y);
   if(room==='wohnzimmer')return livingRoom.accessible(x,y);
   if(room==='lieferhof')return y>=(x>470&&x<1195?625:525);
   if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
@@ -187,6 +188,7 @@ function drawExits() {
 }
 
 function interactAt(x,y) {
+  if(room==='gasse'&&streetCrew.click(x,y))return true;
   if(room==='gasse' && x>427 && x<511 && y>310 && y<508){
     location.hash='wohnzimmer';
     return true;
@@ -218,7 +220,7 @@ function interactAt(x,y) {
   if (room==='einbruch') return courtyardAction(x,y);
   if (room==='eingang') return groundsAction(x,y);
   if (room!=='wald') return false;
-  if (Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
+  if (!inventory.has('glubschi') && Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
   return false;
 }
 
@@ -298,6 +300,83 @@ function postChat() {
   }
   chatTimeout = setTimeout(postChat, 1650 + text.length*39 + Math.random()*800);
 }
+
+const hollow = (() => {
+  const target = document.querySelector('#hollow');
+  const foot = {x:760, y:786, face:-1};
+  let started = null;
+  target.onclick = () => {
+    keys.clear();
+    canvas.focus({preventScroll:true});
+    pointer = {...foot, onArrival(now) {
+      Object.assign(player,foot);
+      started = now;
+      market.classList.add('searching');
+    }};
+  };
+  function reset() {
+    started = null;
+    target.hidden = true;
+    market.classList.remove('searching');
+  }
+  function draw(now, sheet, bg, pose) {
+    const t = started === null ? 0 : (now-started)/1000;
+    if (t >= 3.8) {
+      started = null;
+      market.classList.remove('searching');
+      inventory.notify('Nur Staub. Und jetzt hab ich Rinde im Haar.');
+    }
+    const ease = (a,b) => {
+      const u = clamp((t-a)/(b-a),0,1);
+      return u*u*(3-2*u);
+    };
+    const up = ease(.2,1.05)-ease(2.85,3.55);
+    const lean = ease(.63,1.42)-ease(2.48,3.15);
+    const reach = Math.sin(t*10)*lean;
+    const crouch = ease(0,.2)-ease(.2,.45)+ease(3.43,3.57)-ease(3.57,3.8);
+    const size = 260+(player.y-780)*.41-20*up;
+    const x = player.x+26*up-35*lean+reach*7;
+    const y = player.y-215*up-28*Math.sin(up*Math.PI)+reach*6;
+    if (up>0) pose = 1+Math.floor(t*5)%2;
+    oval(player.x,player.y,58-29*up,10,'#14121b66',0,false);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(-lean*1.03+reach*.07);
+    ctx.scale(-player.face,1-.13*crouch);
+    if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*.45,-size*.974,size,size);
+    ctx.restore();
+
+    // The upper body disappears behind the carved edge of the hollow.
+    if (lean>0) {
+      ctx.save();
+      ctx.globalAlpha = ease(.92,1.36)-ease(2.52,2.95);
+      ctx.beginPath();
+      ctx.moveTo(420,285);
+      ctx.lineTo(720,285);
+      ctx.lineTo(720,425);
+      ctx.quadraticCurveTo(684,455,672,520);
+      ctx.lineTo(652,507);
+      ctx.lineTo(628,529);
+      ctx.lineTo(599,615);
+      ctx.lineTo(420,615);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(bg,0,0,1672,941);
+      ctx.restore();
+      for (let i=0;i<12;i++) {
+        const f=(t*1.4+i*.37)%1;
+        oval(682+Math.sin(i*31)*f*65,535+160*f*f,2,2,'rgba(239,227,201,'+lean*(1-f)+')',0,false);
+      }
+    }
+  }
+  return {
+    enter() {
+      target.hidden = false;
+      target.classList.toggle('marked', hints.checked);
+    },
+    reset, busy:()=>started!==null, draw,
+  };
+})();
 
 const spider = {x: 895, y: 430, scale: 0.45};
 function drawSpider(now) {
@@ -435,6 +514,7 @@ function courtyardAction(x=player.x,y=500) {
   if (keyVisible && (!arguments.length || Math.hypot(x-268,y-535)<85)) {
     keyVisible=false;
     hasKey=true;
+    inventory.add('key');
     document.querySelector('#punch').textContent='Untersuchen · Leertaste';
     courtyardSay('Tanya: Schlüssel eingesteckt! Jetzt zur Tür rechts.');
   } else if (arguments.length && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
@@ -828,22 +908,18 @@ function drawRoom(now,walking) {
       const light=0.36+Math.sin(now/700+i)*0.28;
       oval((i*347+now/65)%1672,360+i*13+Math.sin(now/1200+i)*16,2,2,'rgba(255,255,255,'+light+')',0,false);
     }
-    drawSpider(now);
-    const sheet=picture('tanya');
-    const size=260+(y-780)*0.41;
-    oval(x,y,58,10,'#14121b66',0,false);
-    ctx.save(); ctx.translate(x,y); ctx.scale(-face,1);
-    if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*0.45,-size*0.974,size,size);
-    ctx.restore();
+    if (!inventory.has('glubschi')) drawSpider(now);
+    hollow.draw(now,picture('tanya'),bg,pose);
   } else if (room==='einbruch' || room==='eingang') {
     if (room==='einbruch') drawCourtyard(now,bg);
     else drawGrounds(now,bg);
     drawDuo(now,pose);
   } else {
-    if (room==='gasse') drawLaneBins(now,bg);
+    if (room==='gasse') {drawLaneBins(now,bg);streetCrew.draw(now,false);}
     if (room==='wohnzimmer') livingRoom.background(now);
     oval(x,y,46,9,'#55253b44',0,false);
     drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
+    if (room==='gasse') streetCrew.draw(now,true);
     if (room==='wohnzimmer') livingRoom.foreground(now);
     if (room==='gasse' || room==='kruste' || room==='wohnzimmer') drawHitFeedback(now);
   }

@@ -1,0 +1,29 @@
+#bag-open { color:#ffe5a0 }
+#bag-open svg { display:block }
+#bag-open small { font-size:.8em }
+#bag { width:min(92vw,24rem); background:#17161bf7; color:#fff6e3 }
+#bag header { display:flex; align-items:center; justify-content:space-between; margin-bottom:.8em }
+#bag header strong { font:bold 1.5em Georgia,serif; color:#ffda99 }
+#bag header button { margin:0; color:inherit; background:none; padding:.1em .45em; font-size:1.35em }
+#items { display:grid; gap:.55em }
+#items > * {
+  margin:0; padding:.7em; display:flex; align-items:center; gap:1em;
+  border-radius:.6em; background:#fff1; color:inherit; text-align:left; font:inherit;
+}
+#items svg { width:3em; flex:none; stroke:#aaa; stroke-width:2; fill:none; stroke-linecap:round }
+#items span { font-size:.9em }
+#items strong { color:#ffda99; font-size:1.15em }
+#take-spider, #found {
+  position:absolute; transform:translateX(-50%); background:#17161bf5; color:#fff6e3;
+  box-shadow:0 2px 6px #0008; border:1px solid #fff6e38c; border-radius:1em;
+  font:700 clamp(12px,1.35cqw,19px) Georgia,serif; padding:.44em .8em; white-space:nowrap;
+}
+#take-spider { left:53.5%; top:calc((100% - var(--bar)) * .52) }
+#take-spider:is(:hover,:focus-visible) { color:#ffda99; outline:2px solid }
+#found { left:50%; top:5%; pointer-events:none; font-size:clamp(14px,1.8cqw,25px) }
+@container (max-width:480px) {
+  #bag-open small { display:none }
+  #bag-open:has(small) { padding-inline:.35em }
+  #bag-open svg { width:20px; height:20px }
+  #take-spider { top:calc((100% - var(--bar)) * .56) }
+}

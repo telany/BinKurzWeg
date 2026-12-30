@@ -21,41 +21,25 @@ button {
   padding: .5em .9em;
 }
 button:focus-visible, button:hover { outline: 3px solid #ff4389; background: #ff438920 }
-nav button, #scene > button { position: absolute; font-size: 0 }
-nav { position: absolute; inset: 0; container-type: inline-size }
-nav button { left: 1.7%; width: 16.7%; height: 5.85%; padding: 0 }
-nav button:hover, nav button:focus-visible { background: transparent; outline: none }
-#start { top: 49.2% }
-#settings { top: 55.05% }
-#resume { top: 60.9%; width: 20.7% }
-/* The artwork includes the third line even before the first visit. */
-nav:has(#resume[hidden])::after {
-  content: "";
-  position: absolute;
-  left: 4.9%; top: 61.55%; width: 17%; height: 4.6%;
-  background: linear-gradient(110deg,#081521,#081624 65%,#0b1926);
-  box-shadow: 0 0 .45cqw .22cqw #091724;
-  pointer-events: none;
+#scene > button { position:absolute; font-size:0 }
+nav { position:absolute; inset:0; container-type:inline-size }
+nav::before {
+  content:""; position:absolute; left:0; top:46%; width:25%; height:31%;
+  background:linear-gradient(110deg,#081521,#081624 65%,#0b1926);
+  mask-image:linear-gradient(90deg,black 87%,transparent),linear-gradient(transparent,black 12% 87%,transparent);
+  mask-composite:intersect;
 }
-/* Cover the original pointer and move just its painted silhouette. */
-nav:has(#settings:focus,#resume:focus)::before {
-  content: "";
-  position: absolute;
-  left: 2.4%; top: 50.1%; width: 2.3%; height: 4.5%;
-  background: #081522;
-  box-shadow: 0 0 .4cqw .14cqw #081522;
-  pointer-events: none;
+nav button {
+  position:relative; display:block; top:48%; padding:0 0 0 5.2%; height:6.25%;
+  font:700 1.77cqw/1 "Segoe Print","Comic Sans MS",cursive;
 }
-nav:has(#settings:focus,#resume:focus) #start::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--title-art) -1.7cqw -27.69cqw / 100cqw auto no-repeat;
-  clip-path: polygon(5% 13%,17% 49%,5% 90%);
-  transform: translateY(100%);
-  pointer-events: none;
+nav button[hidden] {display:none}
+nav button:is(:hover,:focus-visible) {background:transparent;outline:none}
+nav button:focus,nav:not(:focus-within) #start {color:#ffefcf; text-shadow:0 0 1cqw #fff4}
+nav button:focus::before,nav:not(:focus-within) #start::before {
+  content:""; position:absolute; left:2.55cqw; top:50%; transform:translateY(-50%) rotate(-5deg);
+  background:#ff3887; width:1.75cqw; height:2.15cqw; clip-path:polygon(0 0,100% 48%,5% 100%);
 }
-nav:has(#resume:focus) #start::after { transform: translateY(193%) }
 .seed {
   position: absolute; pointer-events: none;
   width: 1.6%; fill: none; stroke: #fff3cc; stroke-width: 1.3;

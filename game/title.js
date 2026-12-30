@@ -2,7 +2,7 @@ const menu = document.querySelector('nav');
 const scene = document.querySelector('#scene');
 const line = scene.querySelector('p');
 const start = document.querySelector('#start');
-const settings = document.querySelector('dialog');
+const settings = document.querySelector('dialog[aria-labelledby=heading]');
 const hints = document.querySelector('#hints');
 let ready = false;
 
@@ -51,7 +51,7 @@ const gameAudio = {
 
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
-  rise: -26, 'market-music': -5,
+  rise: -26, 'market-music': -5, prim: -7,
   'shop-bell': -11,
   // Keep the seated man's replies around -23 LUFS, just below the market voices.
   'sessel-1': -4, 'sessel-2': -3, 'sessel-3': -3, 'sessel-4': -2.5,
@@ -93,15 +93,23 @@ function effect(name, channel='sound', spatial=null) {
   return clip;
 }
 
-let marketMusic, titleMusic;
+let marketMusic, titleMusic, forestMusic;
+const forestLevel = {level:1};
+function softenForestMusic(talking) {
+  forestLevel.level = talking ? .32 : 1;
+  forestLevel.move?.(forestLevel.level, 0);
+}
 function syncMusic() {
   const title=!room && !document.hidden;
   const market=!document.hidden && canPunch() && navigator.userActivation?.hasBeenActive!==false;
+  const forest=!document.hidden && room==='wald' && navigator.userActivation?.hasBeenActive!==false;
   if (!title) titleMusic?.pause();
   if (!market) marketMusic?.pause();
-  if (!title && !market) return;
+  if (!forest) forestMusic?.pause();
+  if (!title && !market && !forest) return;
 
-  const clip=title ? (titleMusic ??= effect('rise','music'))
+  const clip=forest ? (forestMusic ??= effect('prim','music',forestLevel))
+                   : title ? (titleMusic ??= effect('rise','music'))
                    : (marketMusic ??= effect('market-music','music'));
   clip.loop=true;
   if (audioContext?.state==='suspended' && navigator.userActivation?.hasBeenActive!==false) {
@@ -226,14 +234,13 @@ function rememberRoom(current) {
   }
 }
 resumeButton.onclick=()=>{ if (Object.hasOwn(rooms,lastRoom)) location.hash=lastRoom; };
-menu.style.setProperty('--title-art','url("'+document.querySelector('main > img').src+'")');
 settingsButton.onclick = () => settings.showModal();
-const menuOptions=[start,settingsButton,resumeButton];
+const menuOptions=[start,resumeButton,document.querySelector('#chapters'),settingsButton];
 for (const option of menuOptions) {
   option.onpointerenter=()=>{ if (!settings.open) option.focus({preventScroll:true}); };
 }
 document.addEventListener('keydown', event => {
-  if (menu.hidden || menu.closest('main').hidden || settings.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (menu.hidden || menu.closest('main').hidden || document.querySelector("dialog[open]") || menu.inert || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key==='ArrowDown' || event.key==='ArrowUp') {
     event.preventDefault();
     const options=menuOptions.filter(option=>!option.hidden);
