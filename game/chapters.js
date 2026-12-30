@@ -1,6 +1,6 @@
 const chapters=(()=>{
   // Old visits alone do not prove the prerequisite interactions happened.
-  const gates={wald:'wald.bank',motorsport:'motorsport.bread'};
+  const gates={wald:'wald.bank',motorsport:'motorsport.bread',provence:'provence.belt'};
   const chapterKey=id=>'bkw.chapter.'+(gates[id]??id);
   const list=[
     {title:'Thank God you’re here',tag:'Ein Schlag genügt. Fast.',art:'kapitel-0.webp',
@@ -44,7 +44,7 @@ const chapters=(()=>{
   const paths=[
     ['markt','wald','Obstgarten',210,72,'Hör den beiden Omas auf der Bank im Obstgarten zu.','M300 190 Q270 48 102 82'],
     ['markt','einbruch','Gasse',390,71,'Folge der Gasse nach rechts bis zum Waschhof.','M300 190 Q345 40 498 82'],
-    ['markt','provence','Traktor',200,310,'Im Obstgarten wartet ein roter Traktor.','M300 190 Q245 345 102 316'],
+    ['markt','provence','Traktor',200,310,'Der rote Traktor im Obstgarten braucht einen Keilriemen aus Box 23.','M300 190 Q245 345 102 316'],
     ['markt','motorsport','Lieferhof',400,309,'Gib Charlie, der P1-Taube auf dem Markt, ein Körnerbrot aus der Bäckerei.','M300 190 Q365 345 498 316'],
   ];
   const places={markt:'Markt',wald:'Hanks Wald',einbruch:'Waschhof',provence:'Provence',motorsport:'Box 23'};
@@ -53,6 +53,9 @@ const chapters=(()=>{
     try{if(localStorage.getItem('bkw.visited.'+id)==='1')visited.add(id)}catch{}
   }
   const forestOpen=()=>known.has('wald');
+  const tractorRoute=id=>find(id)?.scenes[0]==='provence';
+  const tractorOpen=()=>known.has('provence');
+  if(tractorRoute(lastRoom)&&!tractorOpen())lastRoom='obstgarten';
   const pitOpen=()=>known.has('motorsport');
   if(lastRoom==='motorsport'&&!pitOpen())lastRoom='lieferhof';
   if(lastRoom==='wald'&&!forestOpen())lastRoom='obstgarten';
@@ -219,5 +222,6 @@ const chapters=(()=>{
     return find(from)!==find(to);
   }
   return {cancel,show,visit,needsIntro,forestOpen,openForest:()=>unlock(find('wald')),
+    tractorRoute,tractorOpen,startTractor:()=>unlock(find('provence')),
     pitOpen,openPit:()=>unlock(find('motorsport'))};
 })();

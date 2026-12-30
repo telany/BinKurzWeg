@@ -138,7 +138,70 @@ const motorsport = (() => {
       controls('Revanche','Zeitung anklicken für Box 23');
     } else if (phase==='paper') setup();
   }
+  function takeBelt() {
+    inventory.add('driveBelt');
+    say('Tanya','Der passt doch auf den Traktor im Obstgarten!');
+  }
+  // Match the two tyre stacks in the painted garage and cockpit views.
+  const beltMasks=[
+    new Path2D('M130 350H248V537Q219 528 173 530Q177 526 176 510V479Q176 468 163 465Q168 462 167 450V411Q167 391 130 390Z'),
+    new Path2D('M130 350H248V387Q179 381 143 390H130Z'),
+  ];
+  function beltMask() {
+    return beltMasks[step===3 && picture('gt23-ready').naturalWidth ? 1 : 0];
+  }
+  function drawBelt() {
+    ctx.save();
+    ctx.clip(beltMask());
+    ctx.translate(185,376);
+    const metal=ctx.createLinearGradient(-7,-5,6,6);
+    for(const [p,c] of [[0,'#2c2330'],[.26,'#c7af9c'],[.45,'#52434a'],[.8,'#251d29'],[1,'#ffd9a1']]) metal.addColorStop(p,c);
+    ctx.strokeStyle='#120e18';ctx.lineWidth=1.6;
+    oval(2,1,9,10,metal);
+    if (!inventory.has('driveBelt')) {
+      const loop=new Path2D('M-3 -8 C-18 -9 -41 73 -41 109 C-43 189 38 191 38 110 C38 71 14 -8 -3 -8Z');
+      const rubber=ctx.createLinearGradient(-38,72,48,50);
+      for(const [p,c] of [[0,'#15141c'],[.48,'#29222b'],[.76,'#63534e'],[.9,'#362e36'],[1,'#957566']]) rubber.addColorStop(p,c);
+      const stroke=(width,color)=>{
+        ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(loop);
+      };
+      ctx.shadowColor='#130817bf';ctx.shadowBlur=6;ctx.shadowOffsetX=-5;ctx.shadowOffsetY=5;
+      stroke(16,'#100d15');
+      ctx.shadowColor='transparent';
+      stroke(13,rubber);
+      ctx.translate(-2,1);
+      stroke(8,'#140f19');
+      ctx.setLineDash([2,3]);
+      stroke(6,'#413943');
+      ctx.setLineDash([]);
+      ctx.translate(2,-1);
+      ctx.lineWidth=1.35;ctx.strokeStyle='#e6b48a';
+      ctx.stroke(new Path2D('M2 -12 Q13 -8 19 14 M23 24 Q29 40 33 60 M41 94 L42 107'));
+      ctx.save();
+      ctx.translate(35,82);ctx.rotate(-.16);
+      const paper=ctx.createLinearGradient(-8,0,8,0);
+      paper.addColorStop(0,'#733619');paper.addColorStop(.4,'#db8737');
+      paper.addColorStop(.8,'#ffcb71');paper.addColorStop(1,'#fff1c8');
+      ctx.fillStyle=paper;ctx.strokeStyle='#291823';
+      ctx.fillRect(-8,-13,16,26);ctx.strokeRect(-8,-13,16,26);
+      ctx.fillStyle='#422630';
+      for(const y of [-10,-8,8,10])ctx.fillRect(-8,y,16,1);
+      ctx.rotate(Math.PI/2);ctx.font='900 9px Arial';ctx.textAlign='center';
+      ctx.fillText('23',0,3);
+      ctx.restore();
+    }
+    // A steel pin stays on the wall after pickup.
+    ctx.lineWidth=1.5;ctx.strokeStyle='#130e17';
+    oval(-3,1,5,5,metal);
+    oval(-2,-2,2.4,1,'#fff6d2',-.23,false);
+    ctx.restore();
+  }
   function interact() {
+    if (phase==='pit' && step<3 && tanya.x<290 && tanya.y<870 && !inventory.has('driveBelt')) {
+      tanya.path=null;
+      takeBelt();
+      return;
+    }
     if (phase==='pit') click(jobs[step][0],jobs[step][1]);
     else action();
   }
@@ -152,6 +215,11 @@ const motorsport = (() => {
     if (phase==='race') return true;
     if (phase==='paper') { prepare();return false; }
     if (phase!=='pit') return false;
+    if (!inventory.has('driveBelt') && x>146 && x<237 && y>358 && ctx.isPointInPath(beltMask(),x,y)) {
+      if (step===3) takeBelt();
+      else tanya.path={x:258,y:774,pickup:true};
+      return false;
+    }
     if (x>1485 && y>325 && y<750) {
       say('Tanya','Charlie hat P1. Wir fahren offenbar um Platz zwei.');
       sfx('pigeon');
@@ -189,8 +257,9 @@ const motorsport = (() => {
     t.y=Math.max(floorAt(t.x),t.y+(y-t.y)*fraction);
     t.stride+=dist*fraction;
     if (fraction===1 || !dist) {
-      const {face}=t.path;
+      const {face,pickup}=t.path;
       t.path=null;
+      if (pickup) { t.face=-1; takeBelt(); return false; }
       if (face) {
         t.face=face;
         const job=jobs[step++];
@@ -306,6 +375,7 @@ const motorsport = (() => {
     const moving=step<3 && walk(dt,dx,dy);
     const seated=step===3 && picture('gt23-ready').naturalWidth;
     garage(seated);
+    drawBelt();
     // The cockpit illustration still contains the original stationary bird.
     if (seated) ctx.drawImage(picture('gt23-garage'),1480,332,192,218,1480,332,192,218);
     drawCharlie();

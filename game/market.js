@@ -80,6 +80,10 @@ async function openMarket() {
   keys.clear();
   pointer = null;
   const next = roomName(location.hash.slice(1));
+  if (chapters.tractorRoute(next) && (!chapters.tractorOpen() || !inventory.has('driveBelt'))) {
+    location.replace('#obstgarten');
+    return;
+  }
   if (next==='motorsport' && !chapters.pitOpen()) {
     location.replace('#lieferhof');
     return;

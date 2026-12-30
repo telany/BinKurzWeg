@@ -4,6 +4,10 @@ const inventory = (() => {
       name:'Rathausschlüssel', description:'Vom Bürgermeister persönlich. In zwanzig Raten.',
       icon:'<path stroke="#b87726" stroke-width="8" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path stroke="#ffda68" stroke-width="4" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path fill="#95c844" d="M5 18Q0 5 11 6Q19-2 23 9Q32 14 23 23Q12 30 5 18Z"/><circle cx="15" cy="15" r="5" fill="#ffe17a"/>',
     },
+    driveBelt: {
+      name:'Keilriemen', description:'Aus Box 23. Passt auf den roten Traktor im Obstgarten.',
+      icon:'<ellipse cx="24" cy="24" rx="14" ry="19" transform="rotate(32 24 24)" stroke="#10121f" stroke-width="8" fill="none"/><ellipse cx="24" cy="24" rx="14" ry="19" transform="rotate(32 24 24)" stroke="#89909c" stroke-width="2" fill="none"/><path fill="#ffc641" stroke="#382637" d="M5 22l10 4-4 10-10-4z"/>',
+    },
     grainBread: {
       name:'Körnerbrot', description:'Für Charlie mit dem P1-Abzeichen. Auf dem Markt anklicken oder bei ihm E drücken.',
       icon:'<path fill="#b86532" stroke="#572e24" d="M3 30Q3 12 24 11T45 30Q45 38 24 38T3 30Z"/><path stroke="#ffe199" stroke-width="3" d="M12 25l5-8m3 8 6-9m3 10 6-7M9 29l2 1m11 1 2-1m11 2 3-2"/>',
