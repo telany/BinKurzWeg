@@ -261,11 +261,10 @@ function interactAt(x,y) {
     return true;
   }
   if (room==='obstgarten' && x>420 && x<645 && y>300 && y<450) {
-    if (!inventory.has('driveBelt')) {
+    if (!inventory.installBelt()) {
       speech={text:'Der Keilriemen fehlt! In Box 23 hängt bestimmt einer.',x:540,y:288,until:performance.now()+4000};
       return true;
     }
-    chapters.startTractor();
     location.hash='provence';
     return true;
   }

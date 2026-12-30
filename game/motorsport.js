@@ -138,6 +138,9 @@ const motorsport = (() => {
       controls('Revanche','Zeitung anklicken für Box 23');
     } else if (phase==='paper') setup();
   }
+  function beltAvailable() {
+    return !chapters.tractorOpen() && !inventory.has('driveBelt');
+  }
   function takeBelt() {
     inventory.add('driveBelt');
     say('Tanya','Der passt doch auf den Traktor im Obstgarten!');
@@ -158,7 +161,7 @@ const motorsport = (() => {
     for(const [p,c] of [[0,'#2c2330'],[.26,'#c7af9c'],[.45,'#52434a'],[.8,'#251d29'],[1,'#ffd9a1']]) metal.addColorStop(p,c);
     ctx.strokeStyle='#120e18';ctx.lineWidth=1.6;
     oval(2,1,9,10,metal);
-    if (!inventory.has('driveBelt')) {
+    if (beltAvailable()) {
       const loop=new Path2D('M-3 -8 C-18 -9 -41 73 -41 109 C-43 189 38 191 38 110 C38 71 14 -8 -3 -8Z');
       const rubber=ctx.createLinearGradient(-38,72,48,50);
       for(const [p,c] of [[0,'#15141c'],[.48,'#29222b'],[.76,'#63534e'],[.9,'#362e36'],[1,'#957566']]) rubber.addColorStop(p,c);
@@ -197,7 +200,7 @@ const motorsport = (() => {
     ctx.restore();
   }
   function interact() {
-    if (phase==='pit' && step<3 && tanya.x<290 && tanya.y<870 && !inventory.has('driveBelt')) {
+    if (phase==='pit' && step<3 && tanya.x<290 && tanya.y<870 && beltAvailable()) {
       tanya.path=null;
       takeBelt();
       return;
@@ -215,7 +218,7 @@ const motorsport = (() => {
     if (phase==='race') return true;
     if (phase==='paper') { prepare();return false; }
     if (phase!=='pit') return false;
-    if (!inventory.has('driveBelt') && x>146 && x<237 && y>358 && ctx.isPointInPath(beltMask(),x,y)) {
+    if (beltAvailable() && x>146 && x<237 && y>358 && ctx.isPointInPath(beltMask(),x,y)) {
       if (step===3) takeBelt();
       else tanya.path={x:258,y:774,pickup:true};
       return false;

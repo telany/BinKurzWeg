@@ -112,6 +112,14 @@ const inventory = (() => {
     try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow})); } catch {}
     sync();
   }
+  function installBelt() {
+    if (!items.has('driveBelt')) return chapters.tractorOpen();
+    chapters.startTractor();
+    items.delete('driveBelt');
+    save();
+    return true;
+  }
+  if (chapters.tractorOpen()) installBelt();
   function giveBread() {
     if (!items.delete('grainBread')) return false;
     save();
@@ -197,7 +205,7 @@ const inventory = (() => {
     pickDandelion, pickedFlowerX:()=>flowers[room],
     breakWindow, brokenWindow:()=>brokenWindow,
     brickFound:()=>brokenWindow!==null || items.has('brick'),
-    giveBread, giveRing, ringFound:()=>given || items.has('annualRing'),
+    installBelt, giveBread, giveRing, ringFound:()=>given || items.has('annualRing'),
     deselect:()=>select(null),
     leave() {
       select(null);
