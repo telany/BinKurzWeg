@@ -68,6 +68,7 @@ function enterTownHall() {
 }
 
 async function openMarket() {
+  if (room==='wald') softenForestMusic(false);
   hollow.reset();
   hank.leave();
   inventory.leave();
@@ -86,6 +87,10 @@ async function openMarket() {
   }
   if (next==='motorsport' && !chapters.pitOpen()) {
     location.replace('#lieferhof');
+    return;
+  }
+  if (next==='traum' && !chapters.dreamOpen()) {
+    location.replace('#wald');
     return;
   }
   if (next==='wald' && !chapters.forestOpen()) {
@@ -124,9 +129,6 @@ async function openMarket() {
   if (market.hidden) return;
   const [x,y,face] = rooms[room].entries[from] || rooms[room].start;
   Object.assign(player, {x,y,face,stunnedUntil: 0});
-  if (!from) livingRoom.reset();
-  if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: inventory.has('townKey') ? maxHits : 0, hit: -Infinity});
-  if (!from) for (const item of breakables) item.hit=-Infinity;
   prepareRoom(from);
   inventory.sync();
   if (room==='wald') hank.enter();
@@ -142,6 +144,10 @@ async function openMarket() {
   speech = { text: 'Der da ist der Bürgermeister!', x: 540, y: 546,
     until: !from && room==='markt' && mayor.hits<maxHits ? previous + 5500 : 0 };
   frame = requestAnimationFrame(draw);
+}
+if (inventory.has('townKey')) {
+  mayor.hits=maxHits;
+  mayor.hit=-Infinity;
 }
 window.addEventListener('hashchange', openMarket);
 openMarket();
@@ -338,6 +344,7 @@ function punch() {
   if (room === 'einbruch') { courtyardAction(); return; }
   if (room === 'eingang') { groundsAction(); return; }
   if (room === 'empfang') { receptionAction(); return; }
+  if (room==='traum') { dream.touch(); return; }
   if (room === 'wald') { babyTalk(); return; }
   if (room==='lieferhof' && snackVan.punch()) return;
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;

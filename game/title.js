@@ -51,7 +51,7 @@ const gameAudio = {
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
   'provence-intro': -10.46, spitfires: -10.46, 'french-fog': -10.46, triumph: -10.46,
-  rise: -26, 'market-music': -5, prim: -17,
+  rise: -26, 'market-music': -5, prim: -17, 'nadel-und-faden': -15.6,
   'shop-bell': -11,
   // Keep the seated man's replies around -23 LUFS, just below the market voices.
   'sessel-1': -4, 'sessel-2': -3, 'sessel-3': -3, 'sessel-4': -2.5,
@@ -126,7 +126,7 @@ const provenceMusic=(()=>{
   return {play,sync,victory};
 })();
 
-let marketMusic, titleMusic, forestMusic;
+let marketMusic, titleMusic, forestMusic, ednaMusic;
 const marketLevel = {level:1};
 const forestLevel = {level:1};
 function softenForestMusic(talking) {
@@ -136,14 +136,18 @@ function softenForestMusic(talking) {
 function syncMusic() {
   provenceMusic.sync();
   const title=!room && !document.hidden;
-  const market=!document.hidden && canPunch() && navigator.userActivation?.hasBeenActive!==false;
-  const forest=!document.hidden && room==='wald' && navigator.userActivation?.hasBeenActive!==false;
+  const playing=!document.hidden && navigator.userActivation?.hasBeenActive!==false;
+  const market=playing && canPunch();
+  const forest=playing && room==='wald';
+  const edna=playing && chapters.ednaRoom(room);
   if (!title) titleMusic?.pause();
   if (!market) marketMusic?.pause();
   if (!forest) forestMusic?.pause();
-  if (!title && !market && !forest) return;
+  if (!edna) ednaMusic?.pause();
+  if (!title && !market && !forest && !edna) return;
 
   const clip=forest ? (forestMusic ??= effect('prim','music',forestLevel))
+                   : edna ? (ednaMusic ??= effect('nadel-und-faden','music'))
                    : title ? (titleMusic ??= effect('rise','music'))
                    : (marketMusic ??= effect('market-music','music',marketLevel));
   clip.loop=true;
@@ -276,7 +280,7 @@ document.addEventListener('keydown', event => {
     const offset=event.key==='ArrowDown' ? 1 : -1;
     options[(index+offset+options.length)%options.length].focus();
   } else if (event.key==='Enter' && document.activeElement===document.body) {
-    start.click();
+    (resumeButton.hidden ? start : resumeButton).click();
   }
 });
 start.onclick = async () => {
@@ -302,7 +306,17 @@ start.onclick = async () => {
     menu.inert = false;
     if (location.hash !== origin) return;
   }
-  location.hash = 'markt';
+  // A new document also clears scene timers, animations and in-memory puzzles.
+  // Leave audio preferences and unrelated applications on this origin alone.
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (/^bkw\.(?:inventory$|lastRoom$|(?:chapter|visited|done)\.)/.test(key)) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch { /* With storage disabled the game only has in-memory state. */ }
+  history.replaceState(null,'','#markt');
+  location.reload();
 };
 
 function openWindowPrologue() {

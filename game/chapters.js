@@ -8,7 +8,8 @@ const chapters=(()=>{
     {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'coo'},
     {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2.webp',scenes:['einbruch','eingang','empfang'],sound:'rustle'},
     {title:'Battlefield V',tag:'Provence · Unternehmen Ackergold',art:'kapitel-3.webp',scenes:['provence','kirchplatz','hafen'],sound:'horn'},
-    {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['motorsport'],sound:'engine'}
+    {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['motorsport'],sound:'engine'},
+    {title:'Seastians Traum',tag:'So träumt also ein Baum.',art:'dream.png',scenes:['traum']}
   ];
   const find=id=>list.find(c=>c.scenes.includes(id));
   const library=document.querySelector('#library');
@@ -42,12 +43,13 @@ const chapters=(()=>{
   }
   // The labels mark the actual junctions between worlds.
   const paths=[
+    ['wald','traum','Baumhöhle',154,210,'Gib Hank den Jahresring und schick Glubschi noch einmal in den Baum.','M102 82 C110 216 185 190 185 287 S235 356 300 356'],
     ['markt','wald','Obstgarten',210,72,'Hör den beiden Omas auf der Bank im Obstgarten zu.','M300 190 Q270 48 102 82'],
     ['markt','einbruch','Gasse',390,71,'Folge der Gasse nach rechts bis zum Waschhof.','M300 190 Q345 40 498 82'],
     ['markt','provence','Traktor',200,310,'Der rote Traktor im Obstgarten braucht einen Keilriemen aus Box 23.','M300 190 Q245 345 102 316'],
     ['markt','motorsport','Lieferhof',400,309,'Gib Charlie, der P1-Taube auf dem Markt, ein Körnerbrot aus der Bäckerei.','M300 190 Q365 345 498 316'],
   ];
-  const places={markt:'Markt',wald:'Hanks Wald',einbruch:'Waschhof',provence:'Provence',motorsport:'Box 23'};
+  const places={traum:'Seastians Traum',markt:'Markt',wald:'Hanks Wald',einbruch:'Waschhof',provence:'Provence',motorsport:'Box 23'};
   const visited=new Set();
   for(const id of list.flatMap(c=>c.scenes)){
     try{if(localStorage.getItem('bkw.visited.'+id)==='1')visited.add(id)}catch{}
@@ -217,11 +219,12 @@ const chapters=(()=>{
     else if(!e.repeat&&['Enter','Space'].includes(e.code))finish(true);
   },true);
   function needsIntro(from,to){
+    if(to==='traum'||(from==='traum'&&to==='wald'))return false;
     if(to==='hafen')return false;
     if(from==='motorsport' && to==='lieferhof')return false;
     return find(from)!==find(to);
   }
-  return {cancel,show,visit,needsIntro,forestOpen,openForest:()=>unlock(find('wald')),
+  return {cancel,show,visit,needsIntro,dreamOpen:()=>known.has('traum'),openDream:()=>unlock(find('traum')),ednaRoom:id=>find(id)===find('einbruch'),forestOpen,openForest:()=>unlock(find('wald')),
     tractorRoute,tractorOpen,startTractor:()=>unlock(find('provence')),
     pitOpen,openPit:()=>unlock(find('motorsport'))};
 })();

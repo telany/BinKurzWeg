@@ -72,8 +72,12 @@ const rooms = {
   motorsport: {
     name:'Telany Motorsport – Wer später bremst, fährt länger schnell', art:'pit', start:[0,0,1], entries:{}, exits:[],
   },
+  traum: {
+    name:'Seastians Traum', art:'dream', start:[550,738,1], entries:{},
+    exits:[{x:215,y:735,arrow:'←',to:'wald',reached:x=>x<185}],
+  },
   wald: {
-    name:'Hanks Wald', art:'forest', start:[1080,818,-1], entries:{},
+    name:'Hanks Wald', art:'forest', start:[1080,818,-1], entries:{traum:[760,786,1]},
     exits:[{x:1610,y:706,arrow:'→',to:'obstgarten',reached:x=>x>1595}],
   },
 };
@@ -97,7 +101,7 @@ function prepareRoom(from) {
   babyClip?.pause();
   const forest = room === 'wald';
   if (rooms[room].art) picture(rooms[room].art);
-  if (forest) picture('tanya');
+  if (forest || room==='traum') picture('tanya');
   if (room==='gasse') for (const bin of laneBins) bin.hit=-Infinity;
   const escapeRoom=room==='einbruch' || room==='eingang' || room==='empfang';
   landingStart=room==='empfang' && from==='eingang' ? null : -Infinity;
@@ -116,7 +120,7 @@ function prepareRoom(from) {
     if (from==='empfang' && brokenPane()) player.x=brokenPane().x;
   }
   market.setAttribute('aria-label',rooms[room].name);
-  const action = escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
+  const action = room==='traum' ? 'Licht berühren' : escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
   const actionButton=document.querySelector('#punch');
   actionButton.hidden=canPunch();
   actionButton.textContent = action + ' · Leertaste';
@@ -128,6 +132,10 @@ function prepareRoom(from) {
     (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='einbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
   if (room==='eingang' && brokenPane()) showWindowHint();
   if (room==='empfang') help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> am Fenster zurück');
+  if (room==='traum') {
+    help.textContent='Zum Licht am Wasser · Links zurück zu Hank';
+    dream.enter();
+  }
   if (forest) help.textContent='H · Mit Hank reden';
   if(room==='gasse'){picture('stube');streetCrew.prepare();}
   if(room==='wohnzimmer'){sootAt=-Infinity;livingRoom.prepare();}
@@ -144,6 +152,7 @@ function prepareRoom(from) {
 }
 
 function accessible(x,y) {
+  if (room==='traum') return y>=716 && y<=755;
   if(room==='gasse')return streetCrew.accessible(x,y);
   if(room==='wohnzimmer')return livingRoom.accessible(x,y);
   if(room==='lieferhof')return y>=(x>470&&x<1195?625:525);
@@ -191,7 +200,7 @@ function drawExits() {
   ctx.textAlign='center';
   ctx.lineWidth=3;
   for (const exit of rooms[room].exits) {
-    if (!exitAvailable(exit) || exit.to==='wald') continue; // The rolling shadow marks this path.
+    if (!exitAvailable(exit) || (room==='obstgarten' && exit.to==='wald')) continue; // The rolling shadow marks this path.
     const {x,y,arrow,to}=exit;
     const near=Math.hypot(x-player.x,y-player.y)<205;
     ctx.strokeStyle='#191620';
@@ -218,6 +227,7 @@ function drawExits() {
 }
 
 function interactAt(x,y) {
+  if (room==='traum') return dream.click(x,y);
   if(room==='gasse'&&streetCrew.click(x,y))return true;
   if(room==='gasse' && x>427 && x<511 && y>310 && y<508){
     location.hash='wohnzimmer';
@@ -357,13 +367,20 @@ const hollow = (() => {
     canvas.focus({preventScroll:true});
     pointer = {...foot, onArrival(now) {
       Object.assign(player,foot);
+      if (chapters.dreamOpen()) {
+        inventory.deselect();
+        location.hash='traum';
+        return;
+      }
       scout = inventory.selected()==='glubschi';
       inventory.deselect();
+      if (scout && dream.ready()) picture('dream');
       started = now;
       market.classList.add('searching');
     }};
   };
   function reset() {
+    dream.reset();
     scout = false;
     started = null;
     target.hidden = true;
@@ -371,7 +388,8 @@ const hollow = (() => {
   }
   function draw(now, sheet, bg, pose) {
     const elapsed = started === null ? 0 : (now-started)/1000;
-    if (elapsed >= (scout ? 4.6 : 3.8)) {
+    const crossing = scout && dream.ready();
+    if (!crossing && elapsed >= (scout ? 4.6 : 3.8)) {
       started = null;
       market.classList.remove('searching');
       if (scout) {
@@ -379,7 +397,7 @@ const hollow = (() => {
         if (inventory.ringFound()) inventory.notify('Glubschi hat schon alles durchkämmt.');
         else inventory.add('annualRing', 'Glubschi hat einen goldenen Jahresring gefunden!');
       } else if (inventory.ringFound()) {
-        inventory.notify('Nur Staub. Und jetzt hab ich Rinde im Haar.');
+        inventory.notify(dream.ready() ? 'Da leuchtet was. Glubschi, schaust du noch mal nach?' : 'Nur Staub. Und jetzt hab ich Rinde im Haar.');
       } else {
         inventory.notify('Da funkelt was! Meine Hand passt nicht durch den Spalt.');
       }
@@ -406,7 +424,21 @@ const hollow = (() => {
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*.45,-size*.974,size,size);
     ctx.restore();
 
+    if (crossing && elapsed>=4.6) {
+      const backdrop=picture('dream');
+      if (backdrop.complete && !backdrop.naturalWidth) {
+        pictures.delete('dream');
+        reset();
+        target.hidden=false;
+        softenForestMusic(false);
+        inventory.notify('Der Traum konnte nicht geladen werden. Versuch es noch einmal.');
+        return;
+      }
+      dream.cross(elapsed-4.6);
+      return;
+    }
     if (scout) drawScout(now,elapsed);
+    if (crossing && elapsed>2.6) dream.dust(elapsed);
     // The upper body disappears behind the carved edge of the hollow.
     if (lean>0) {
       ctx.save();
@@ -469,6 +501,7 @@ const hollow = (() => {
       oval(49,-82,11,4,'#fff8d8',0,false);
       ctx.restore();
     }
+    if (t>2.3 && dream.ready()) dream.glow(0,-32,145,.95);
     drawSpiderBody(now,0,0,t<2.3 ? -7 : 7,true);
     ctx.restore();
   }
@@ -1623,11 +1656,14 @@ function drawRoom(now,walking) {
     return;
   }
   ctx.drawImage(bg,0,0,1672,941);
+  if (room==='traum') { dream.draw(now,pose,walking); return; }
   drawDandelions();
   const {x,y,face}=player;
   if (room==='wald') {
+    hank.draw(now,bg);
     drawMist(now);
     if (inventory.ringFound() && !inventory.has('annualRing')) {
+      dream.ring(now);
       // The tip of the branch just above Hank's hat passes through the ring.
       ctx.save();
       ctx.translate(349,202);

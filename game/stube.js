@@ -15,10 +15,6 @@ const livingRoom=(()=>{
     furniture=picture('moebel');
     empty=picture('vasentisch');
   }
-  function reset(){
-    lit=true;tvOn=true;tvAt=-Infinity;
-    brokenAt=switchedAt=startledAt=tableAt=-Infinity;
-  }
   // Footprints only. The strip behind the seats is clear all the way across.
   const blocks=[[226,486,735,864],[514,817,716,812],[852,1370,829,950]];
   function accessible(x,y){
@@ -218,5 +214,5 @@ const livingRoom=(()=>{
     drawSoot(now);
     furnitureLayer(false,now);
   }
-  return {reader,prepare,reset,accessible,click,hit,background,foreground:now=>furnitureLayer(true,now)};
+  return {reader,prepare,accessible,click,hit,background,foreground:now=>furnitureLayer(true,now)};
 })();
