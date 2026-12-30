@@ -2,12 +2,17 @@
 const rooms = {
   markt: {
     name: 'Markt', start: [736,792,1],
-    entries: { lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1] },
+    entries: { lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1], kruste:[384,470,1] },
     exits: [
+      {x:375,y:367,arrow:'↑',to:'kruste',reached:(x,y)=>x>355 && x<399 && y<439},
       {x:1120,y:268,arrow:'↑',to:'lieferhof',reached:(x,y)=>x>1055 && x<1180 && y<415},
       {x:1620,y:719,arrow:'→',to:'gasse',reached:(x,y)=>x>1610 && y>=685 && y<780},
       {x:352,y:494,arrow:'←',to:'obstgarten',reached:(x,y)=>x<=315 && y<=529},
     ],
+  },
+  kruste: {
+    name:'Zur Kruste', art:'kruste', start:[225,808,1], entries:{},
+    exits:[{x:95,y:590,arrow:'←',to:'markt',reached:x=>x<66}],
   },
   lieferhof: {
     name:'Lieferhof', art:'yard', start:[830,815,-1], entries:{motorsport:[1370,690,-1]},
@@ -46,7 +51,7 @@ const rooms = {
     name:'Unternehmen Ackergold', art:'provence', start:[480,787,1], entries:{}, exits:[],
   },
   stadt: {
-    name:'In der Provence – Kirchplatz', art:'town', start:[480,787,1], entries:{}, exits:[],
+    name:'In der Provence – Kirchplatz', art:'platz', start:[480,787,1], entries:{}, exits:[],
   },
   motorsport: {
     name:'Telany Motorsport – Wer später bremst, fährt länger schnell', art:'pit', start:[0,0,1], entries:{}, exits:[],
@@ -69,7 +74,7 @@ function picture(name) {
 const forestChat = document.querySelector('#forest-chat');
 let chatTimeout, babyClip, babyTime = -Infinity;
 function canPunch() {
-  return ['markt','gasse','lieferhof','obstgarten'].includes(room);
+  return ['markt','kruste','gasse','lieferhof','obstgarten'].includes(room);
 }
 
 function prepareRoom(from) {
@@ -98,14 +103,21 @@ function prepareRoom(from) {
   actionButton.textContent = action + ' · Leertaste';
   canvas.setAttribute('aria-label',rooms[room].name + '. Pfeile oder WASD zum Laufen. ' +
     (canPunch() ? 'Doppelklick oder Leertaste zum Schlagen' : 'Leertaste zum ' + action));
-  document.querySelector('.controls span').textContent='WASD / Pfeile · Zum Laufen ziehen' +
-    (canPunch() ? ' · Doppelklick oder Leertaste zum Schlagen' : room==='ausbruch' ? ' · E zum Untersuchen' : '');
+  const help=document.querySelector('.controls span');
+  help.removeAttribute('title');
+  help.innerHTML='<kbd>WASD</kbd> / Pfeile · Zum Laufen ziehen' +
+    (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='ausbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
   roadTrip.prepare();
   motorsport.prepare(from);
+  if (room==='kruste' || room==='markt') {
+    help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Ladentür');
+    if (from && (room==='kruste' || from==='kruste')) ringDoorBell();
+  }
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
 
 function accessible(x,y) {
+  if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
   if (room==='negativ') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
   if (room==='ausbruch') return y>=755 && x<1575;
   if (room==='wald') return y>=Math.max(655,789-x*0.082) && y<=890 && x>=135;
@@ -165,6 +177,14 @@ function drawExits() {
 }
 
 function interactAt(x,y) {
+  if (room==='markt' && x>346 && x<405 && y>302 && y<430) {
+    location.hash='kruste';
+    return true;
+  }
+  if (room==='kruste' && x<204 && y>193 && y<738) {
+    location.hash='markt';
+    return true;
+  }
   if (room==='lieferhof' && x>1230 && x<1520 && y>170 && y<525) {
     location.hash='motorsport';
     return true;
@@ -758,7 +778,7 @@ function drawRoom(now,walking) {
     if (room==='gasse') drawLaneBins(now,bg);
     oval(x,y,46,9,'#55253b44',0,false);
     drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
-    if (room==='gasse') drawHitFeedback(now);
+    if (room==='gasse' || room==='kruste') drawHitFeedback(now);
   }
   drawExits();
 }

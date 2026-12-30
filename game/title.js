@@ -51,30 +51,66 @@ const gameAudio = {
 
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
+  'market-music': -5,
+  'shop-bell': -11,
+  scherben: -7, schuss: -7, magazin: -3, piks: -8,
   diesel: -6, horn: -6,
-  garden: -2, coo: -10, squeak: -11, snip: -3, sputter: -5,
+  tracks: -4, impact: -5,
+  garden: -2, coo: -13, squeak: -14, snip: -3, sputter: -5, rustle: -4,
   dada: -14, gugu: -12, pedro: -14,
   lettuce: -6, engine: -8, vendor: -6, baker: -9, pigeon: -9,
   water: -6, tin: -3, mail: -12, flower: -11, burst: -9,
 };
 const soundSlider = document.querySelector('#sound');
 const voiceSlider = document.querySelector('#voice');
-function effect(name, channel='sound') {
+function effect(name, channel='sound', spatial=null) {
   const clip = new Audio(gameAsset('game/' + name + '.mp3'));
   const gain = 10 ** ((effectDb[name] ?? 0) / 20);
   // Local file previews cannot reliably route media through Web Audio.
   if (location.protocol === 'file:') {
     const slider = document.getElementById(channel);
-    const sync = () => { clip.volume = gain * slider.valueAsNumber / 100; };
+    const sync = () => { clip.volume = gain * slider.valueAsNumber / 100 * (spatial?.level ?? 1); };
+    if (spatial) spatial.move = level => { spatial.level=level; sync(); };
     slider.addEventListener('input', sync);
     sync();
   } else {
     const bus = gameAudio[channel]();
     const trim = bus.context.createGain();
     trim.gain.value = gain;
-    bus.context.createMediaElementSource(clip).connect(trim).connect(bus);
+    bus.context.createMediaElementSource(clip).connect(trim);
+    if (spatial) {
+      const pan=bus.context.createStereoPanner();
+      trim.connect(pan).connect(bus);
+      spatial.move = (level,position) => {
+        trim.gain.setTargetAtTime(gain*level,bus.context.currentTime,.06);
+        pan.pan.setTargetAtTime(position,bus.context.currentTime,.06);
+      };
+    } else trim.connect(bus);
   }
   return clip;
+}
+
+let marketMusic;
+function syncMarketMusic() {
+  if (!canPunch() || document.hidden || navigator.userActivation?.hasBeenActive===false) {
+    marketMusic?.pause();
+    return;
+  }
+  if (!marketMusic) {
+    marketMusic = effect('market-music','music');
+    marketMusic.loop = true;
+  }
+  if (audioContext?.state==='suspended') audioContext.resume();
+  if (marketMusic.paused) marketMusic.play().catch(error => {
+    if (!['NotAllowedError','AbortError'].includes(error.name)) console.warn(error);
+  });
+}
+window.addEventListener('pointerdown', syncMarketMusic);
+window.addEventListener('keydown', e => { if (!e.repeat) syncMarketMusic(); });
+document.addEventListener('visibilitychange', syncMarketMusic);
+
+function ringDoorBell() {
+  if (soundSlider.valueAsNumber) playClip('shop-bell');
 }
 
 function speakLine(name, dialogue) {
@@ -91,7 +127,7 @@ function speakLine(name, dialogue) {
   };
 }
 const effects = new Map();
-let activeReaction, reactionTimer;
+let activeReaction, reactionTimer, lidTimer;
 function playClip(name, rate=1, channel='sound') {
   if (!effects.has(name)) effects.set(name, effect(name,channel));
   const clip = effects.get(name);
@@ -108,19 +144,33 @@ function playClip(name, rate=1, channel='sound') {
 function playHit(name, rate=1, dialogue=null) {
   stopReaction();
   if (soundSlider.valueAsNumber) playClip('slap');
-  if (dialogue && voiceSlider.valueAsNumber) {
+  if (name==='tin' && dialogue) {
+    // The impact and the lid landing belong to the effects channel.
+    if (soundSlider.valueAsNumber) {
+      playClip('tin',.72);
+      lidTimer = setTimeout(() => playClip('tin',1.18), 215);
+    }
+    if (voiceSlider.valueAsNumber) reactionTimer = setTimeout(() => speakLine(name,dialogue), 360);
+  } else if (dialogue && voiceSlider.valueAsNumber) {
     reactionTimer = setTimeout(() => speakLine(name,dialogue), 150);
   } else if (soundSlider.valueAsNumber) {
     reactionTimer = setTimeout(() => {
       activeReaction = playClip(name,rate);
+      if (name==='pedro' && marketMusic) {
+        marketMusic.muted=true;
+        activeReaction.onended=activeReaction.onerror=()=>{ marketMusic.muted=false; };
+      }
     }, 100);
   }
 }
 
-const samples = ['lettuce','engine','vendor','baker','pigeon','water','tin','mail','flower','burst','meow','mower'];
+const samples = ['lettuce','engine','vendor','baker','pigeon','water','tin','mail','flower','rustle','burst','meow','mower'];
 let sampleIndex = 0;
 document.querySelector('#test-hit').onclick = () => playHit(samples[sampleIndex++ % samples.length]);
 function stopReaction() {
+  if (marketMusic && activeReaction && activeReaction===effects.get('pedro')) marketMusic.muted=false;
+  clearTimeout(lidTimer);
+  effects.get('tin')?.pause();
   clearTimeout(reactionTimer);
   reactionTimer = null;
   activeReaction?.pause();
@@ -146,21 +196,64 @@ hints.onchange = () => {
   } catch { /* Keep the setting for this session. */ }
 };
 const settingsButton=document.querySelector('#settings');
+const resumeButton=document.querySelector('#resume');
+let lastRoom='';
+try { lastRoom=localStorage.getItem('bkw.lastRoom') || ''; } catch { /* Session only. */ }
+function rememberRoom(current) {
+  if (current) {
+    lastRoom=current;
+    try { localStorage.setItem('bkw.lastRoom',current); } catch { /* Session only. */ }
+  }
+  resumeButton.hidden=!Object.hasOwn(rooms,lastRoom);
+  if (!resumeButton.hidden) {
+    resumeButton.title=rooms[lastRoom].name;
+    resumeButton.setAttribute('aria-label','Wiedereintauchen – '+rooms[lastRoom].name);
+  }
+}
+resumeButton.onclick=()=>{ if (Object.hasOwn(rooms,lastRoom)) location.hash=lastRoom; };
 menu.style.setProperty('--title-art','url("'+document.querySelector('main > img').src+'")');
 settingsButton.onclick = () => settings.showModal();
-for (const option of [start,settingsButton]) {
+const menuOptions=[start,settingsButton,resumeButton];
+for (const option of menuOptions) {
   option.onpointerenter=()=>{ if (!settings.open) option.focus({preventScroll:true}); };
 }
 document.addEventListener('keydown', event => {
-  if (menu.hidden || settings.open || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (menu.hidden || menu.closest('main').hidden || settings.open || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key==='ArrowDown' || event.key==='ArrowUp') {
     event.preventDefault();
-    (event.key==='ArrowDown' ? settingsButton : start).focus();
+    const options=menuOptions.filter(option=>!option.hidden);
+    const index=Math.max(0,options.indexOf(document.activeElement));
+    const offset=event.key==='ArrowDown' ? 1 : -1;
+    options[(index+offset+options.length)%options.length].focus();
   } else if (event.key==='Enter' && document.activeElement===document.body) {
     start.click();
   }
 });
-start.onclick = () => { location.hash = 'markt'; };
+start.onclick = async () => {
+  if (menu.inert) return;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    menu.inert = true;
+    const origin = location.hash;
+    await Promise.all(Array.from({length: 7}, async (_, i) => {
+      const seed = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      seed.classList.add('seed');
+      seed.setAttribute('viewBox','0 0 24 24');
+      seed.innerHTML = '<path d="M4 23 Q12 17 13 9 L4 6 M13 9 L8 2 M13 9 V0 M13 9 L18 2 M13 9 L23 6"/>';
+      menu.append(seed);
+      const flight = seed.animate([
+        {left:'5%', top:'33%', opacity:0},
+        {left:'33%', top:15+i+'%', opacity:1, transform:'rotate(24deg)', offset:.37},
+        {left:'65%', top:3+i*1.6+'%', opacity:1, transform:'rotate(-15deg)', offset:.7},
+        {left:'91%', top:17+i*3+'%', opacity:0, transform:'scale(.25) rotate(110deg)'}
+      ], {duration:720, delay:i*33, fill:'both', easing:'ease-in-out'});
+      await flight.finished;
+      seed.remove();
+    }));
+    menu.inert = false;
+    if (location.hash !== origin) return;
+  }
+  location.hash = 'markt';
+};
 
 function openWindowPrologue() {
   menu.hidden = true;

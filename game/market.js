@@ -15,11 +15,11 @@ const mayor = { x: 856, y: 790, speed: 0, hits: 0, sound: 'lettuce', lines: [
   'Wählen Sie doch einen anderen!', 'Ich hab doch schon den Strunk voll!',
 ] };
 const flowers = [
-  { x: 995, y: 710, color: '#ffa45e', tilt: -1, sound: 'flower', lines: [
+  { x: 995, y: 710, color: '#ffa45e', tilt: -1, sound: 'rustle', rate:1.13, lines: [
     'Ich hab Albträume von Rasenmähern. Immer dieser Schnitt am Ende!',
     'Ich blüh gleich auf!', 'Hast du ’nen grünen Daumen oder nur die Faust?',
   ] },
-  { x: 695, y: 710, color: '#fffdf5', tilt: 1, sound: 'flower', lines: [
+  { x: 695, y: 710, color: '#fffdf5', tilt: 1, sound: 'rustle', rate:.89, lines: [
     'Er liebt mich. Er liebt mich. Ich hör jetzt auf.', 'Mich knickt so schnell keiner!',
     'Kannst du das bitte durch die Blume sagen?', 'Ich bin hier fest verwurzelt.',
   ] },
@@ -65,6 +65,7 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 function openMarket() {
   cancelAnimationFrame(frame);
   roadTrip.stop();
+  square.stop();
   gardenScene.stop();
   motorsport.stop();
   keys.clear();
@@ -72,6 +73,9 @@ function openMarket() {
   const next = location.hash === '#wursthausen' ? 'markt' : location.hash.slice(1);
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
+  rememberRoom(room);
+  if (marketMusic) marketMusic.muted=false;
+  syncMarketMusic();
   market.hidden = !room;
   forestChat.replaceChildren();
   updateChat();
@@ -90,7 +94,7 @@ function openMarket() {
   canvas.focus({preventScroll: true});
   previous = performance.now();
   lastAction=previous;
-  speech = { text: 'Der da ist der Bürgermeister!', x: 523, y: 611,
+  speech = { text: 'Der da ist der Bürgermeister!', x: 540, y: 546,
     until: !from && room==='markt' ? previous + 5500 : 0 };
   frame = requestAnimationFrame(draw);
 }
@@ -101,6 +105,10 @@ document.querySelector('#punch').onclick = () => { punch(); canvas.focus(); };
 window.addEventListener('keydown', e => {
   if (market.hidden) return;
   if (e.code === 'Escape') location.hash = '';
+  if (e.code==='KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    if (room==='markt' && Math.hypot(player.x-375,player.y-438)<105) location.hash='kruste';
+    else if (room==='kruste' && player.x<285) location.hash='markt';
+  }
   if ((room==='ausbruch' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     if (!e.repeat) {
@@ -125,7 +133,7 @@ function steer(e) {
 }
 canvas.onpointerdown = e => {
   if (room==='obstgarten' && mower.started!==null) return;
-  if (room==='stadt') return;
+  if (room==='stadt') { square.fire(e); return; }
   if (room==='provence') roadTrip.startEngine();
   steer(e);
   if (room==='motorsport') {
@@ -175,6 +183,15 @@ canvas.ondblclick = e => {
   punch();
 };
 
+const bakeryTargets = [
+  {x:306,y:367,sound:'baker',lines:['En garde!', 'Ich bin noch von gestern.']},
+  {x:418,y:533,sound:'burst',lines:['Das war meine gute Füllung!', 'Ist nur Marmelade. Hoffentlich.']},
+  {x:506,y:355,sound:'tin',lines:['Stimmt so!', 'Wechselgeld gibt’s morgen.']},
+  {x:700,y:257,sound:'vendor',lines:['Das geht auf Ihre Rechnung!', 'Darf’s ein bisschen mehr sein?']},
+  {x:1185,y:320,sound:'lettuce',lines:['Ich geh dann mal auf.', 'Lass mich kneten!']},
+  {x:1370,y:543,sound:'burst',lines:['Jetzt staubt’s!', 'Typ 405. Und du?']},
+  {x:1530,y:321,sound:'baker',lines:['ICH BIN SCHON DURCH!', 'Noch fünf Minuten, hat er gesagt.']},
+];
 function punch() {
   const now = performance.now();
   if (room==='obstgarten' && mower.started!==null) return;
@@ -187,6 +204,15 @@ function punch() {
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
   pointer = null;
   punchUntil = now + 165;
+  if (room==='kruste') {
+    const fist = player.x + player.face*65;
+    const target = bakeryTargets.reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
+    if (Math.abs(fist-target.x)>108 || player.y>839 || fist<220 || fist>1610) return;
+    flash={x:fist,y:player.y-62,until:now+150};
+    speech={text:nextLine(target),x:target.x,y:target.y,until:now+2150};
+    gameAudio.hit(target.sound);
+    return;
+  }
   if (room === 'gasse') {
     const fist = player.x + player.face * 65;
     const bin=nearestBin(fist);
@@ -228,13 +254,13 @@ function punch() {
   }
   const text = burst ? '20/20 · Das Amt ist jetzt frei!' : nextLine(target);
   const vendor = target.sound === 'vendor';
-  speech = { text, x: vendor ? 523 : target.x, y: vendor ? 611 : target===marketCat ? 601 : target.y - 180,
+  speech = { text, x: vendor ? 540 : target.x, y: vendor ? 546 : target===marketCat ? 601 : target===bin ? 427 : target.y - 180,
     until: now + Math.max(1800, text.length*57) };
   try {
     if (voiceRoles.includes(target.sound)) {
       speech.recording = target.sound + '-' + (target.lines.indexOf(text) + 1);
     }
-    gameAudio.hit(burst ? 'burst' : target.sound, 1, speech.recording ? speech : null);
+    gameAudio.hit(burst ? 'burst' : target.sound, target.rate ?? 1, speech.recording ? speech : null);
   } catch (error) {
     console.warn('Trefferton nicht verfügbar', error);
   }
@@ -254,13 +280,99 @@ function sprite(index,x,y,size,face=1,anchor=0.5) {
   ctx.restore();
 }
 
-// Only the four rooms with the yellow Tanya use this sprite sheet.
+// Coordinates are local to the 512px idle frame. Keep the tattooed arm and legs still.
+function drawVapeIdle(t) {
+  function ease(start,duration) {
+    const u=Math.min(1,Math.max(0,(t-start)/duration));
+    return u*u*(3-2*u);
+  }
+  const reach=ease(.12,.49)-ease(4.6,.48);
+  const raise=ease(.72,.76)-ease(3.96,.6);
+  const inhale=ease(1.48,.21)-ease(2.51,.18);
+  const lower=ease(2.56,.43)-ease(3.88,.5);
+  const wristX=282-77*reach+82*raise+59*lower;
+  const wristY=357-11*reach-83*raise+43*lower;
+  const elbowX=277-14*reach+51*raise;
+  const elbowY=312+10*reach-5*raise;
+  const arm=new Path2D('M259 265 Q274 265 286 295 L313 340 L316 391 L265 385 L260 322 L254 282Z');
+  arm.rect(0,0,512,512);
+  ctx.save();
+  ctx.clip(arm,'evenodd');
+  ctx.drawImage(cast,0,0,512,512,0,0,512,512);
+  ctx.restore();
+  ctx.strokeStyle='#160c14';
+  ctx.lineWidth=5;
+  ctx.lineCap='round';
+  const skin='#ffe500';
+  const blink=ease(1.42,.19)-ease(2.64,.15);
+  if (blink>0) {
+    for (const x of [172,368]) {
+      oval(x,189,39,13,skin,0,false);
+      oval(x,189,31,9*(1-blink),'#fffaf0');
+      oval(x+13,190,6,6*(1-blink),'#170e12',0,false);
+    }
+  }
+  const exhale=ease(2.84,.16)-ease(3.8,.17);
+  if (exhale || inhale) {
+    oval(260,226,14,9,skin,0,false);
+    oval(260,226,5,3+5*exhale,'#291622');
+  }
+  // Bent elbow, with the forearm passing in front of the belt.
+  ctx.lineJoin='round';
+  for (const [width,color] of [[35,'#160c14'],[25,skin]]) {
+    ctx.strokeStyle=color;
+    ctx.lineWidth=width;
+    ctx.beginPath();
+    ctx.moveTo(259,279);
+    ctx.lineTo(elbowX,elbowY);
+    ctx.lineTo(wristX,wristY);
+    ctx.stroke();
+  }
+  ctx.strokeStyle='#160c14';
+  ctx.lineWidth=4;
+  ctx.save();
+  ctx.translate(wristX,wristY);
+  ctx.rotate(-.64*raise-.36*lower);
+  const visible=ease(.51,.28)-ease(4.39,.27);
+  if (visible>0) {
+    ctx.save();
+    ctx.scale(visible,visible);
+    ctx.fillStyle='#24212f';
+    ctx.fillRect(-6,-46,12,16);
+    ctx.beginPath();ctx.roundRect(-11,-34,22,63,6);
+    ctx.fillStyle='#615273';ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ff739e';ctx.fillRect(-8,14,16,6);
+    if (inhale>0) {
+      ctx.shadowColor='#65edff';ctx.shadowBlur=10;
+      oval(0,25,6,4,'#8fffff',0,false);
+    }
+    ctx.restore();
+  }
+  oval(-2,0,21,17,skin);
+  ctx.stroke(new Path2D('M-16 -9 Q-5 -3 4 -8 M-19 0 Q-10 5 1 1'));
+  ctx.restore();
+  // Stagger small puffs, then let them rise and disperse.
+  for (let i=0;i<16;i++) {
+    const u=(t-2.87-i*.055)/1.58;
+    if (u<=0 || u>=1) continue;
+    const px=262+u*(315+27*Math.sin(i*3.1));
+    const py=226-168*u*u+u*37*Math.sin(i*1.72+u*4);
+    const radius=4+u*(30+13*Math.cos(i));
+    ctx.save();
+    ctx.globalAlpha=.78*(1-u)**1.4;
+    oval(px,py,radius*1.23,radius,'#f8fbff',u,false);
+    ctx.restore();
+  }
+}
+
+// Only rooms with the yellow Tanya use this sprite sheet.
 function drawCartoonTanya(now,pose,x,y,size,face) {
   const idle=now-lastAction;
-  const phase=(idle-8000)%17000;
+  const phase=(idle-8000)%25000;
   const scrape=phase>=0 && phase<1440;
   const stare=phase>=7300 && phase<9900;
-  if (pose || (!scrape && !stare) || !cast.naturalWidth) {
+  const vape=phase>=14600 && phase<19900;
+  if (pose || (!scrape && !stare && !vape) || !cast.naturalWidth) {
     sprite(pose,x,y,size,face,pose===3 ? 0.32 : 0.46);
     return;
   }
@@ -268,7 +380,9 @@ function drawCartoonTanya(now,pose,x,y,size,face) {
   ctx.translate(x,y);
   ctx.scale(face*size/512,size/512);
   ctx.translate(-512*0.46,-512*0.93);
-  if (scrape) {
+  if (vape) {
+    drawVapeIdle((phase-14600)/1000);
+  } else if (scrape) {
     const step=(phase%480)/480;
     const swing=Math.sin(step*Math.PI);
     const leg=new Path2D('M232 370 L267 370 L268 390 L320 401 L320 485 L232 485 Z');
@@ -366,52 +480,64 @@ function drawBakerFoot(now) {
   ctx.restore();
 }
 
+const vendorArm = new Path2D('M795 681 Q816 601 865 584 L913 562 L898 402 L1061 402 L1185 423 V748 H801 Z');
+const vendorBody = new Path2D(vendorArm);
+vendorBody.rect(0,0,1185,1327);
+
 function drawVendor(now) {
+  const image=picture('vendor');
+  if (!image.naturalWidth) return;
   const age=now-marketVendor.hit;
-  const shocked=age<1350;
-  const blink=(now+730)%3950;
+  const shocked=age<1250;
+  const hop=age<440 ? Math.sin(Math.PI*age/440) : 0;
+  const offer=Math.max(0,Math.sin(now/660))**4;
+  const tilt=shocked ? .14*Math.sin(age/55)*(1-age/1250) : .016*Math.sin(now/520);
   ctx.save();
+  oval(286,843,94-15*hop,11,'#67351d44',0,false);
+  ctx.translate(286-14*hop,846-29*hop);
+  ctx.rotate(tilt);
+  ctx.scale(.204,.204);
+  ctx.translate(-568,-1285);
+  ctx.save();
+  ctx.clip(vendorBody,'evenodd');
+  ctx.drawImage(image,0,0);
+  ctx.restore();
+  // Lift the forearm and punnet together around the elbow.
+  ctx.save();
+  ctx.translate(828,671);
+  ctx.rotate(shocked ? -.22*hop : -.115*offer);
+  ctx.translate(-828,-671);
+  ctx.clip(vendorArm);
+  ctx.drawImage(image,0,0);
+  ctx.restore();
   ctx.strokeStyle='#27151d';
-  ctx.lineWidth=2.4;
+  ctx.lineWidth=12;
   ctx.lineCap='round';
-  if (shocked || blink<170) {
-    for (const [x,y,angle] of [[269,663,0.12],[383,658,-0.22]]) {
+  if (shocked || (now+730)%3950<165) {
+    for (const [x,y,a] of [[600,315,.12],[974,291,-.23]]) {
       ctx.save();
       ctx.translate(x,y);
-      ctx.rotate(angle);
-      oval(0,0,21,10,'#ffc19d',0,false);
+      ctx.rotate(a);
+      oval(0,0,92,34,'#ffc399',0,false);
       if (shocked) {
-        oval(0,0,11,11,'#fffdf4');
-        oval(2,2,3,5,'#251422',0,false);
+        oval(0,0,46,49,'#fffdf4');
+        oval(16,6,13,22,'#251422',0,false);
       } else {
-        ctx.beginPath(); ctx.moveTo(-14,-2); ctx.quadraticCurveTo(0,5,14,-2); ctx.stroke();
+        ctx.stroke(new Path2D('M-54 0 Q0 25 54 0'));
       }
       ctx.restore();
     }
   }
-  const phase=now%3650;
-  if (shocked || phase<720) {
-    const wag=shocked ? 0.6+0.32*Math.sin(age/59) : 0.34*Math.sin(phase*Math.PI/360)**2;
-    // Keep the forearm in place and pivot the pointing hand at the wrist.
-    ctx.fillStyle='#ffefa9';
-    ctx.fill(new Path2D('M403 704 L415 696 H447 V716 L430 728 H408 L401 722 Z'));
-    ctx.beginPath();
-    ctx.moveTo(391,706);
-    ctx.save();
-    ctx.translate(404,714);
-    ctx.rotate(-wag);
-    ctx.lineTo(5,-9);
-    ctx.quadraticCurveTo(15,-14,33,-13);
-    ctx.bezierCurveTo(42,-12,40,-4,33,-4);
-    ctx.lineTo(25,-4);
-    ctx.quadraticCurveTo(31,11,17,10);
-    ctx.quadraticCurveTo(10,13,6,9);
-    ctx.restore();
-    ctx.lineTo(394,729);
-    ctx.fillStyle='#ffba96'; ctx.fill(); ctx.stroke();
-    ctx.translate(404,714);
-    ctx.rotate(-wag);
-    ctx.stroke(new Path2D('M25 -4 L19 -6 M17 10 Q21 4 14 2 M6 9 L5 5'));
+  if (shocked) {
+    oval(786,380,73,71,'#ffc399',0,false);
+    oval(786,373,32,40+11*Math.sin(age/72),'#6b1222');
+    for (let i=0;i<3;i++) {
+      const t=clamp((age-i*54)/620,0,1);
+      if (t===0 || t===1) continue;
+      const x=1015+46*i+Math.sin(t*Math.PI)*(70+i*30);
+      const y=465-4*t*(1-t)*(300-i*64);
+      for (const [dx,dy] of [[0,-14],[-14,6],[14,6]]) oval(x+dx,y+dy,17,17,'#fd2058');
+    }
   }
   ctx.restore();
 }
@@ -563,6 +689,57 @@ function brokenPlanter(pot,now) {
   ctx.restore();
 }
 
+function drawMarketBin(now) {
+  const age = now-bin.hit;
+  const shaking = age>=0 && age<640 && backdrop.naturalWidth;
+  ctx.save();
+  ctx.translate(1372,320);
+  if (shaking) {
+    const rattle = Math.sin(age*.039) * (1-age/640)**2;
+    const lift = age<215 ? 31*Math.sin(Math.PI*age/215)
+      : age<340 ? 8*Math.sin(Math.PI*(age-215)/125) : 0;
+    // Paint only the narrow strips exposed as the illustrated bin rocks.
+    ctx.fillStyle='#ffedab';
+    ctx.fill(new Path2D('M112 234 L115 202 L139 182 L144 151 L185 151 L195 162 L257 178 L270 234 L255 337 L116 337 Z'));
+    oval(186,345,75,15,'#c79b61',0,false);
+    ctx.fillStyle='#548776';
+    const lamp = new Path2D('M207 157 L196 211 L241 209 L249 154');
+    ctx.fill(lamp);ctx.stroke(lamp);
+    ctx.translate(185,350);
+    ctx.rotate(.048*rattle);
+    ctx.translate(-185,-350);
+    function piece(outline) {
+      ctx.save();
+      ctx.clip(new Path2D(outline));
+      ctx.drawImage(backdrop,-1372,-320,1672,941);
+      ctx.restore();
+    }
+    piece('M117 231 L171 223 Q197 215 263 228 Q274 236 261 253 L254 331 Q268 363 183 362 Q107 359 114 337 L120 333 L126 251 Q115 250 117 231');
+    // The underside stays dark behind the startled face.
+    oval(185,209,65,21,'#30172b',-.15);
+    piece('M140 230 L146 219 L168 218 Q169 194 202 193 Q231 192 233 218 Q262 208 262 236 L249 246 L142 245 Z');
+    ctx.save();
+    ctx.translate(249,183-lift);
+    ctx.rotate(lift*.0035);
+    ctx.translate(-249,-183);
+    piece('M112 231 Q112 197 147 182 L145 164 Q146 159 181 152 L190 166 Q233 161 258 185 Q261 191 251 197 Q192 180 119 233 Z');
+    ctx.restore();
+    ctx.globalAlpha=1-age/640;
+    for (const [x,y] of [[104,246],[278,206],[133,153]]) {
+      sprite(5,x+(x<185?-1:1)*age*.04,y-age*.055,30);
+    }
+    ctx.globalAlpha=1;
+  }
+  if (now > blinkAt + 165) blinkAt = now + 2000 + Math.random()*3500;
+  if (now >= blinkAt || age < 470) {
+    for (const x of [191,214]) {
+      oval(x,222,11,8,'#ffb989',0,false);
+      ctx.beginPath(); ctx.moveTo(x-9,220); ctx.quadraticCurveTo(x,227,x+9,220); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function street(now) {
   ctx.save();
   for (const pot of planters) brokenPlanter(pot,now);
@@ -571,13 +748,7 @@ function street(now) {
   drawVendor(now);
   brokenBasket(now);
   ctx.lineWidth = 3;
-  if (now > blinkAt + 165) blinkAt = now + 2000 + Math.random()*3500;
-  if (now >= blinkAt || now-bin.hit < 470) {
-    for (const x of [1563,1586]) {
-      oval(x,542,11,8,'#ffb989',0,false);
-      ctx.beginPath(); ctx.moveTo(x-9,540); ctx.quadraticCurveTo(x,547,x+9,540); ctx.stroke();
-    }
-  }
+  drawMarketBin(now);
   for (let i=0;i<6;i++) {
     const t = (now/680+i/6)%1;
     oval(1060+(i%2 ? 1 : -1)*t*28,500-60*t*(1-t),3,4,'#e4fffa',0,false);
@@ -690,7 +861,8 @@ function draw(now) {
     return;
   }
   if (room==='provence' || room==='stadt') {
-    roadTrip.draw(dt,dx,dy);
+    if (room==='stadt') square.draw(dt);
+    else roadTrip.draw(dt,dx,dy);
     frame=requestAnimationFrame(draw);
     return;
   }
@@ -709,18 +881,30 @@ function draw(now) {
     }
   }
   const stunned = now < player.stunnedUntil;
-  const walking = (dx || dy) && now > punchUntil && !stunned;
-  if (walking || stunned || now<=punchUntil) lastAction=now;
-  if (walking) {
-    const step = dt*365/Math.hypot(dx,dy);
+  let walking = false;
+  if ((dx || dy) && dt>0 && now > punchUntil && !stunned) {
+    const distance = dt*365;
+    const step = distance/Math.hypot(dx,dy);
+    const startX=player.x, startY=player.y;
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
     const x = clamp(player.x+dx*step,30,1642);
     const y = clamp(player.y+dy*step,395,922);
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
+    // Slide along an obstacle without approaching the last few pixels forever.
+    if (pointer && player.y===startY && player.x!==startX) {
+      const slide=clamp(startX+clamp(dx,-distance,distance),30,1642);
+      if (accessible(slide,startY)) player.x=slide;
+    } else if (pointer && player.x===startX && player.y!==startY) {
+      const slide=clamp(startY+clamp(dy,-distance,distance),395,922);
+      if (accessible(startX,slide)) player.y=slide;
+    }
+    walking = player.x!==startX || player.y!==startY;
+    if (!walking) pointer=null;
     const exit = rooms[room].exits.find(e => e.reached(player.x,player.y));
     if (exit) { location.hash=exit.to; return; }
   }
+  if (walking || stunned || now<=punchUntil) lastAction=now;
   if (room !== 'markt') {
     drawRoom(now,walking);
     frame=requestAnimationFrame(draw);

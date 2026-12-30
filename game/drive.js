@@ -22,7 +22,8 @@ const roadTrip = (() => {
     [24300,'Lany','Ich hab sie extra für uns freigehalten.'],
   ];
   let distance,lane,velocity,elapsed,idle,cue,speechEnd,blast,beep,blocked;
-  let engine,horn,foreground;
+  let engine,horn,foreground,front,tracks,impact;
+  const convoyAudio={};
   const potholes=[2420,5800,9530,12900,19800,22700];
   const helmet=new Path2D('M155 334 Q156 197 263 176 L282 173 L316 137 L337 144 L330 184 Q375 197 385 253 L349 234 Q246 233 166 345Z');
   document.addEventListener('visibilitychange',()=>{
@@ -38,19 +39,26 @@ const roadTrip = (() => {
     }
     if (orchard.hidden) return;
     const hint=town ? 'Kirchplatz · Provence' : 'A/D fahren · W/S ausweichen · Ziehen zum Lenken';
-    document.querySelector('.controls span').textContent=hint;
-    document.querySelector('#punch').textContent=town?'Noch mal fahren':'Hupen · Leertaste';
+    const help=document.querySelector('.controls span');
+    const button=document.querySelector('#punch');
+    if (town) {
+      help.textContent=hint;
+      button.textContent='Noch mal fahren';
+    } else {
+      help.innerHTML='<kbd>A</kbd><kbd>D</kbd><b>Fahren</b> <kbd>W</kbd><kbd>S</kbd><b>Ausweichen</b>';
+      help.title=hint;
+      button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11h5l8-6v15l-8-5H3zM20 6l2-2m-2 8h3m-3 6 2 2M7 16l2 5H6l-2-5"/></svg>Hupen<kbd aria-label="Leertaste">␣</kbd>';
+    }
     canvas.setAttribute('aria-label',town?'Kirchplatz in der Provence. Leertaste für eine neue Fahrt.':
       hint+'. Leertaste oder Doppelklick zum Hupen.');
-    if (town) return;
+    if (town) { square.prepare(); return; }
     picture('convoy'); picture('driver');
     distance=velocity=elapsed=idle=cue=0;
     lane=787; speechEnd=4; blast=beep=-10; blocked=false;
     startEngine();
   }
   function stop() {
-    engine?.pause();
-    horn?.pause();
+    for (const clip of [engine,horn,front,tracks,impact]) clip?.pause();
   }
   function startEngine() {
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
@@ -59,9 +67,16 @@ const roadTrip = (() => {
       engine.loop=true;
       engine.preservesPitch=false;
       engine.playbackRate=0.73;
+      front=effect('front');
+      tracks=effect('tracks','sound',convoyAudio);
+      tracks.loop=front.loop=true;
+      impact=effect('impact');
+      impact.preservesPitch=false;
     }
     if (audioContext?.state==='suspended') audioContext.resume();
-    if (engine.paused) engine.play().catch(()=>{});
+    for (const clip of [engine,front,tracks]) {
+      if (clip.paused) clip.play().catch(()=>{});
+    }
   }
   function honk() {
     if (elapsed-beep<0.44) return;
@@ -94,8 +109,15 @@ const roadTrip = (() => {
     if (cue+1<cues.length && distance>=cues[cue+1][0]) {
       cue++; speechEnd=elapsed+2.7;
     }
-    if ([3100,8020,13950,20500].some(x=>before<x && distance>=x)) blast=elapsed;
-    if (distance>end-3000) picture('town');
+    if ([3100,8020,13950,20500].some(x=>before<x && distance>=x)) {
+      blast=elapsed;
+      if (impact && !document.hidden) {
+        impact.currentTime=0;
+        impact.playbackRate=.76+Math.random()*.23;
+        impact.play().catch(()=>{});
+      }
+    }
+    if (before<=end-3000 && distance>end-3000) square.preload();
     if (distance>=end) location.hash='stadt';
   }
 
@@ -314,11 +336,18 @@ const roadTrip = (() => {
       oval(x,786,68,11,'#78432694',0,false);
       oval(x-10,783,54,8,'#49271767',0,false);
     }
+    const travel=elapsed*326-distance*0.74;
+    let weight=0,pan=0;
     for(let i=0;i<3;i++) {
-      const travel=elapsed*326-distance*0.74;
       const x=((travel+1590+i*1540)%4620+4620)%4620-780;
-      tank(sheet,x,675+i*8,0.64+i*0.062);
+      const scale=0.64+i*0.062;
+      tank(sheet,x,675+i*8,scale);
+      const center=x+358*scale;
+      const level=Math.max(0,1-Math.abs(center-480)/1240)**2;
+      weight+=level;
+      pan+=level*clamp((center-836)/830,-1,1);
     }
+    convoyAudio.move?.(.16+.84*weight, .78*pan/Math.max(.01,weight));
     const truckX=480+wreck-distance;
     if (truckX>-270 && truckX<1950) {
       oval(truckX,785,245,17,'#4a312455',0,false);
@@ -363,14 +392,12 @@ const roadTrip = (() => {
 
   function draw(dt,dx,dy) {
     const bg=picture(rooms[room].art);
-    const town=room==='stadt';
-    if (!bg.naturalWidth || (!town && (!picture('convoy').naturalWidth || !picture('driver').naturalWidth))) {
+    if (!bg.naturalWidth || !picture('convoy').naturalWidth || !picture('driver').naturalWidth) {
       ctx.fillStyle='#192330';ctx.fillRect(0,0,1672,941);
       ctx.fillStyle='#fff3d4';ctx.font='bold 32px system-ui';ctx.textAlign='center';
       ctx.fillText('Provence …',836,480);
       return;
     }
-    if (town) {ctx.drawImage(bg,0,0,1672,941);return;}
     move(dt,dx,dy);
     ctx.save();
     const shake=5*Math.max(0,1-(elapsed-blast)*1.8);

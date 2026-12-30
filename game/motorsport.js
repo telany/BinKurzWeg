@@ -30,7 +30,7 @@ const motorsport = (() => {
   function prepare(from) {
     if (room==='motorsport' && from!==undefined) returnRoom=from==='lieferhof'?'lieferhof':'stadt';
     link.hidden=room!=='stadt' && room!=='motorsport';
-    link.textContent=room==='stadt'?'Box 23':returnRoom==='lieferhof'?'Lieferhof':'Kirchplatz';
+    link.querySelector('strong').textContent=room==='stadt'?'Box 23':returnRoom==='lieferhof'?'Lieferhof':'Kirchplatz';
     if (room!=='motorsport') return;
     picture('ready');picture('racer');picture('circuit');picture('press');
     phase='pit';step=0;time=0;message=null;

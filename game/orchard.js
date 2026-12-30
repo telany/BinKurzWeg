@@ -70,10 +70,14 @@ const gardenScene=(()=>{
     if (crossing(1)) play('sputter',1.08);
     if (crossing(4.12)) play('mower',1.28);
     if (crossing(cut)) {
+      if (marketMusic) marketMusic.muted=true;
       for (const clip of clips.values()) clip.pause();
       play('snip',1.6);
     }
-    if (crossing(7.85)) { play('garden');play('squeak',1.23); }
+    if (crossing(7.85)) {
+      if (marketMusic) marketMusic.muted=false;
+      play('garden');play('squeak',1.23);
+    }
     if (line && spoken!==line[1]) {
       if (line[1]==='ACH JA?!') play('squeak',.77);
       else play('coo',line[0]===1 ? .85 : 1.27);

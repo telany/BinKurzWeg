@@ -6,7 +6,7 @@
 <title>Bin kurz weg</title>
 <script>
   // Only published builds have a release ID. Local files work offline.
-  const release = 'de703df5dc83a7a428317d8cd263f75f4d6ecf21';
+  const release = '4299875bc81d25486e797399c9899113f79579a8';
   function gameAsset(path) {
     return release ? path + '?v=' + release : path;
   }
@@ -27,18 +27,20 @@
     check();
   }
 </script>
-<link rel="stylesheet" href="game/title.css?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21">
-<script defer src="game/title.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
-<script defer src="game/routes.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
-<script defer src="game/orchard.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
-<script defer src="game/drive.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
-<script defer src="game/motorsport.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
-<script defer src="game/market.js?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21"></script>
+<link rel="stylesheet" href="game/title.css?v=4299875bc81d25486e797399c9899113f79579a8">
+<script defer src="game/title.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
+<script defer src="game/routes.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
+<script defer src="game/orchard.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
+<script defer src="game/platz.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
+<script defer src="game/drive.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
+<script defer src="game/motorsport.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
+<script defer src="game/market.js?v=4299875bc81d25486e797399c9899113f79579a8"></script>
 <main aria-label="Bin kurz weg">
-  <img src="game/title.png?v=de703df5dc83a7a428317d8cd263f75f4d6ecf21" width="1672" height="941" alt="Tanya greift vom regennassen Fenster hinüber zur Kletterwand über einer rosa Wolkenwelt. Ciri schaut ihr zu.">
+  <img src="game/title.png?v=4299875bc81d25486e797399c9899113f79579a8" width="1672" height="941" alt="Tanya sitzt mit Headset am Regenfenster. Hinter Ciri und Telany leuchtet eine rosa Spielwelt aus dem Monitor.">
   <nav aria-label="Startmenü">
     <button id="start">Eintauchen</button>
     <button id="settings">Einstellungen</button>
+    <button id="resume" hidden>Wiedereintauchen</button>
   </nav>
   <section id="scene" aria-label="Am Fenster" hidden>
     <button class="cat" aria-label="Ciri"></button>
@@ -54,10 +56,10 @@
   <aside id="forest-chat" hidden role="log" aria-label="Waldchat" aria-live="off"></aside>
   <canvas width="1672" height="941" tabindex="0" aria-label="Marktplatz. Mit Pfeiltasten oder WASD laufen, mit Leertaste schlagen."></canvas>
   <div class="controls">
-    <button id="leave">Menü</button>
-    <button id="orchard" hidden>Obstgarten</button>
-    <button id="pit-link" hidden>Box 23</button>
-    <button id="toggle-chat" hidden aria-pressed="true">Chat</button>
+    <button id="leave"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5.5 21 5M3 12l14-.5M3 19l17-1"/></svg>Menü</button>
+    <button id="orchard" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 10 3 16l6 6M4 16h10a7 7 0 0 0 0-14h-1"/></svg>Obstgarten</button>
+    <button id="pit-link" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 10 3 16l6 6M4 16h10a7 7 0 0 0 0-14h-1"/></svg><strong>Box 23</strong></button>
+    <button id="toggle-chat" hidden aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H10l-6 4v-4H3zM7 9h10M7 13h6"/></svg>Chat</button>
     <span>WASD / Pfeile · Zum Laufen ziehen</span>
     <button id="punch">Schlagen · Leertaste</button>
   </div>
@@ -85,6 +87,10 @@
     <button type="button" id="test-voice">Stimmen testen</button>
     <details class="credits">
       <summary>Tonquellen</summary>
+      <p>Blumentreffer · <a href="https://freesound.org/people/j1987/sounds/106114/" target="_blank" rel="noopener">bushmovement.wav</a> von j1987, gekürzt und in der Tonhöhe variiert, CC0.</p>
+      <p>Provence · Gefechtsgeräusche, Panzerketten und Einschläge mit Sound erstellt.</p>
+      <p>Zur Kruste · <a href="https://freesound.org/people/3bagbrew/sounds/57742/" target="_blank" rel="noopener">shop_door_bell+squeek.wav</a> von 3bagbrew, gekürzt und ausgeblendet, CC0.</p>
+      <p>Markt und Umgebung · „Nice To Have You“ aus dem Soundtrack von Thank Goodness You're Here!</p>
       <p>Markt · Fiktive Stimmen für Bäcker, Marktfrau und Mülltonnenmann mit Sound erstellt.
         Die Stimme aus der Mülltonne hat einen kurzen metallischen Nachhall.</p>
       <p>Obstgarten · Vogelgezwitscher, Blumenlaute und Schnittgeräusch mit Sound erstellt.
