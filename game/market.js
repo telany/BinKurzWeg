@@ -80,12 +80,20 @@ async function openMarket() {
   keys.clear();
   pointer = null;
   const next = roomName(location.hash.slice(1));
+  if (next==='motorsport' && !chapters.pitOpen()) {
+    location.replace('#lieferhof');
+    return;
+  }
   if (next==='wald' && !chapters.forestOpen()) {
     location.replace('#obstgarten');
     return;
   }
   if (next==='einbruch' && location.hash!=='#waschhof') history.replaceState(history.state,'','#waschhof');
   if (location.hash==='#stadt') history.replaceState(history.state,'','#kirchplatz');
+  if (next==='empfang' && !brokenPane()) {
+    location.replace('#eingang');
+    return;
+  }
   if (next==='rathaus' && !inventory.has('townKey')) {
     location.replace('#markt');
     return;
@@ -141,6 +149,12 @@ window.addEventListener('keydown', e => {
   if (inventory.active()) return;
   if ((hollow.busy() || (room==='obstgarten' && gardenScene.busy())) && e.code!=='Escape') return;
   if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (e.code==='KeyE' && room==='empfang' && player.x<350) { receptionAction(); return; }
+    if (e.code==='KeyE' && room==='markt' && !chapters.pitOpen() &&
+        Math.hypot(player.x-charlie.x,player.y-charlie.y)<126) {
+      feedCharlie();
+      return;
+    }
     if (e.code==='KeyI') { inventory.open(); return; }
     if (e.code==='KeyE' && room!=='einbruch' && room!=='eingang' && room!=='wald' && pickDandelion()) return;
     if (room==='wald' && e.code==='KeyH') { hank.start(); return; }
@@ -169,6 +183,7 @@ window.addEventListener('keydown', e => {
       if (room==='motorsport') motorsport.interact();
       else if (room==='eingang') {
         if (inventory.selected()==='brick') groundsAction();
+        else if (brokenPane()) enterWindow();
         else pickDandelion();
       }
       else courtyardAction();
@@ -203,11 +218,46 @@ canvas.onpointerdown = e => {
   }
   const target=pointer;
   pointer=null;
+  if (room==='kruste') {
+    const {x,y}=target;
+    if (x>236 && x<401 && y>352 && y<503) {
+      speech={text:'Bananen-Schoko-Muffins. Fast wie meine!',x:315,y:345,until:performance.now()+2400};
+      return;
+    }
+    const item=bakeryTargets.find(obj=>obj.contains?.(x,y));
+    if (item) {
+      const face=player.x>item.x ? -1 : 1;
+      pointer={x:item.x-face*65,y:773,face,onArrival:punch};
+      return;
+    }
+  }
   if (room==='eingang' && brickFlight) return;
   if (room!=='einbruch' && pickDandelion(target.x,target.y)) return;
+  if (room==='markt') {
+    const bird=birds.find(([obj,outline])=>{
+      if (!obj.toLocal) return false;
+      const {x,y}=obj.toLocal.transformPoint(target);
+      return ctx.isPointInPath(outline,x,y);
+    })?.[0];
+    if (bird) {
+      const feed=bird===charlie && !chapters.pitOpen();
+      const approach={x:bird.x-65,y:614,face:1,onArrival:feed?feedCharlie:punch};
+      // Coming from the yard, go around the left end of the market stalls.
+      if (player.y<574) {
+        const corner={x:700,y:614,onArrival:()=>{pointer=approach}};
+        pointer=player.x>=733 ? {x:700,y:466,onArrival:()=>{pointer=corner}} : corner;
+      } else pointer=approach;
+      return;
+    }
+  }
   if (room==='obstgarten' && gardenScene.benchClick(target.x,target.y)) return;
   if (room==='obstgarten' && target.x>1235 && target.x<1525 && target.y>538 && target.y<721) {
     pointer={x:1450,y:710,face:-1,onArrival:punch};
+    return;
+  }
+  if (room==='rathaus' && Math.abs(target.x-1521)<49 && target.y>504 && target.y<635) {
+    const face=player.x>1521 ? -1 : 1;
+    pointer={x:1521-face*74,y:709,face,onArrival:punch};
     return;
   }
   if (room==='rathaus' && target.x>994 && target.x<1110 && target.y>412 && target.y<494) {
@@ -246,21 +296,32 @@ canvas.onpointerup = () => { if (room==='provence' || room==='motorsport') point
 canvas.ondblclick = e => {
   if (room==='provence') { roadTrip.honk(); return; }
   if (e.button!==0 || !canPunch()) return;
-  if ((room==='wohnzimmer'||room==='gasse'||room==='obstgarten'||room==='rathaus') && pointer?.onArrival) return;
+  if (pointer?.onArrival && ['markt','wohnzimmer','gasse','obstgarten','rathaus','kruste'].includes(room)) return;
   const box=canvas.getBoundingClientRect();
   const dx=(e.clientX-box.left)*canvas.width/box.width-player.x;
   if (Math.abs(dx)>10 && performance.now()>=player.stunnedUntil) player.face=Math.sign(dx);
   punch();
 };
 
+const shopkeeper={x:700,y:257,sound:'vendor',hit:-Infinity,
+  contains:(x,y)=>x>535 && x<852 && y>287 && y<493,
+  lines:['Das geht auf Ihre Rechnung!', 'Darf’s ein bisschen mehr sein?']};
+function flourSack(x,top,left,right) {
+  return {x,y:top-93,top,hit:-Infinity,sound:'burst',
+    contains:(px,py)=>px>left && px<=right && py>top-18 && py<top+145,
+    lines:['Jetzt staubt’s!', 'Typ 405. Und du?']};
+}
+const flourSacks=[flourSack(1363,634,1305,1404),flourSack(1480,587,1404,1570)];
+let breadTakenAt=-Infinity;
 const bakeryTargets = [
-  {x:306,y:367,sound:'baker',lines:['En garde!', 'Ich bin noch von gestern.']},
+  {x:306,y:345,sound:'burst',lines:['Schoko trifft Banane!', 'Jetzt gibt’s Streusel.']},
   {x:418,y:533,sound:'burst',lines:['Das war meine gute Füllung!', 'Ist nur Marmelade. Hoffentlich.']},
   {x:506,y:355,sound:'tin',lines:['Stimmt so!', 'Wechselgeld gibt’s morgen.']},
-  {x:700,y:257,sound:'vendor',lines:['Das geht auf Ihre Rechnung!', 'Darf’s ein bisschen mehr sein?']},
+  shopkeeper,
   {x:1185,y:320,sound:'lettuce',lines:['Ich geh dann mal auf.', 'Lass mich kneten!']},
-  {x:1370,y:543,sound:'burst',lines:['Jetzt staubt’s!', 'Typ 405. Und du?']},
-  {x:1530,y:321,sound:'baker',lines:['ICH BIN SCHON DURCH!', 'Noch fünf Minuten, hat er gesagt.']},
+  bakeryMixer.button,
+  ...flourSacks,
+  {x:1575,y:321,contains:(x,y)=>x>1435 && x<1610 && y>332 && y<425,sound:'baker',lines:['ICH BIN SCHON DURCH!', 'Noch fünf Minuten, hat er gesagt.']},
 ];
 function punch() {
   if (hollow.busy()) return;
@@ -272,6 +333,7 @@ function punch() {
   if (room==='kirchplatz') { location.hash='provence'; return; }
   if (room === 'einbruch') { courtyardAction(); return; }
   if (room === 'eingang') { groundsAction(); return; }
+  if (room === 'empfang') { receptionAction(); return; }
   if (room === 'wald') { babyTalk(); return; }
   if (room==='lieferhof' && snackVan.punch()) return;
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
@@ -279,7 +341,10 @@ function punch() {
   punchUntil = now + 165;
   if (room==='wohnzimmer') return livingRoom.hit(now);
   if (room==='rathaus') {
-    if (player.y<786 && Math.abs(player.x+player.face*65-1052)<90) {
+    if (player.y<775 && Math.abs(player.x+player.face*65-1521)<82) {
+      salesmanHitAt=now;
+      playClip('slap');
+    } else if (player.y<786 && Math.abs(player.x+player.face*65-1052)<90) {
       deskBellAt=now;
       gameAudio.hit('desk-bell');
     } else if (player.y<796 && player.x>340 && player.x<1250) {
@@ -292,6 +357,16 @@ function punch() {
     const fist = player.x + player.face*65;
     const target = bakeryTargets.reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
     if (Math.abs(fist-target.x)>108 || player.y>839 || fist<220 || fist>1610) return;
+    target.hit=now;
+    if (target===bakeryMixer.button) {
+      bakeryMixer.toggle(now);
+      flash={x:target.x,y:559,until:now+150};
+      return;
+    }
+    if (target===shopkeeper && !chapters.pitOpen() && !inventory.has('grainBread')) {
+      breadTakenAt=now;
+      inventory.add('grainBread');
+    }
     flash={x:fist,y:player.y-62,until:now+150};
     speech={text:nextLine(target),x:target.x,y:target.y,until:now+2150};
     gameAudio.hit(target.sound);
@@ -342,7 +417,8 @@ function punch() {
     mayor.speed = burst ? 0 : player.face * 890;
     mayor.y = clamp(mayor.y + (mayor.y - player.y) * 0.6, 655, 905);
   }
-  const text = burst ? '20/20 · Das Amt ist jetzt frei!' : nextLine(target);
+  const text = target===charlie && !chapters.pitOpen() ? 'Körnerbrot! Keine Kopfnuss!' :
+    burst ? '20/20 · Das Amt ist jetzt frei!' : nextLine(target);
   const vendor = target.sound === 'vendor';
   speech = { text, x: vendor ? 540 : target.x, y: vendor ? 546 : target===marketCat ? 601 : target===bin ? 427 : target.y - 180,
     until: now + Math.max(1800, text.length*57) };
@@ -646,6 +722,23 @@ const birds=[
     'Q1360 526 1379 562 L1376 569 L1351 572 L1327 576 L1332 583 L1340 589 L1331 594 L1291 593 L1289 586 L1301 581 L1301 574 Q1263 563 1284 527 L1289 515 Q1275 517 1275 512Z')],
 ];
 
+let fedAt=-Infinity;
+function feedCharlie() {
+  pointer=null;
+  if (chapters.pitOpen()) return;
+  const now=performance.now();
+  const fed=inventory.giveBread();
+  if (fed) {
+    fedAt=now;
+    chapters.openPit();
+    inventory.notify('Traumpfad geöffnet · Telany Motorsport');
+  }
+  playClip('coo');
+  speech={text:fed ? 'Boxenstopp erledigt! Das Tor im Lieferhof ist offen!' :
+    'Für den Weg zur Rennstrecke? Ein Körnerbrot von „Zur Kruste“!',
+    x:charlie.x,y:410,until:now+4000};
+}
+
 function drawBirds(now) {
   if (!backdrop.naturalWidth) return;
   // The birds are painted into the square. Lay nearby paving under the moving cutouts.
@@ -659,13 +752,24 @@ function drawBirds(now) {
     const age=now-bird.hit;
     const flight=age<830 ? Math.sin(Math.PI*age/830) : 0;
     const phase=(now+(first?0:1600))%(first?4100:3350);
-    const peck=!flight && phase<850 ? Math.sin(phase*Math.PI/425)**2 : 0;
+    const feeding=first && now-fedAt<1800;
+    if (feeding) {
+      const t=(now-fedAt)/1800;
+      for(let i=0;i<10;i++) {
+        if (t>.4+i*.06) continue;
+        const u=Math.min(1,t*4);
+        oval(1170+u*(52+Math.sin(i*12)*22),558+u*(38+Math.cos(i*7)*8)-108*u*(1-u),4,3,'#e7ae56',i);
+      }
+    }
+    const peck=flight ? 0 : feeding ? Math.sin((now-fedAt)*Math.PI/360)**2 :
+      phase<850 ? Math.sin(phase*Math.PI/425)**2 : 0;
     const {x,y}=bird;
     oval(x,y+2,46-flight*14,7,'#87462355',0,false);
     ctx.save();
     ctx.translate(x-side*peck*23,y-flight*87);
     ctx.rotate(side*(peck*0.39+0.028*Math.sin(now/280+x)));
     ctx.translate(-x,-y);
+    bird.toLocal=ctx.getTransform().inverse();
     ctx.save();
     ctx.clip(outline);
     ctx.drawImage(backdrop,0,0,1672,941);
@@ -958,6 +1062,7 @@ function draw(now) {
     return;
   }
   if (hollow.busy()) dx=dy=0;
+  if (room==='empfang' && (landingStart===null || now-landingStart<500)) dx=dy=0;
   if (dx || dy) pointer = null;
   if ((room==='lieferhof' && snackVan.busy()) || (room==='eingang' && (now-kickStart<kickDuration || brickFlight)) || (room==='obstgarten' && gardenScene.busy())) {
     dx=dy=0;

@@ -1,11 +1,12 @@
 const chapters=(()=>{
-  // The old woodland unlock predates the conversation at the bench.
-  const chapterKey=id=>'bkw.chapter.'+(id==='wald'?'wald.bank':id);
+  // Old visits alone do not prove the prerequisite interactions happened.
+  const gates={wald:'wald.bank',motorsport:'motorsport.bread'};
+  const chapterKey=id=>'bkw.chapter.'+(gates[id]??id);
   const list=[
     {title:'Thank God you’re here',tag:'Ein Schlag genügt. Fast.',art:'kapitel-0.webp',
       scenes:['markt','rathaus','kruste','lieferhof','gasse','wohnzimmer','obstgarten']},
     {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'coo'},
-    {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2.webp',scenes:['einbruch','eingang'],sound:'rustle'},
+    {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2.webp',scenes:['einbruch','eingang','empfang'],sound:'rustle'},
     {title:'Battlefield V',tag:'Provence · Unternehmen Ackergold',art:'kapitel-3.webp',scenes:['provence','kirchplatz','hafen'],sound:'horn'},
     {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['motorsport'],sound:'engine'}
   ];
@@ -44,7 +45,7 @@ const chapters=(()=>{
     ['markt','wald','Obstgarten',210,72,'Hör den beiden Omas auf der Bank im Obstgarten zu.','M300 190 Q270 48 102 82'],
     ['markt','einbruch','Gasse',390,71,'Folge der Gasse nach rechts bis zum Waschhof.','M300 190 Q345 40 498 82'],
     ['markt','provence','Traktor',200,310,'Im Obstgarten wartet ein roter Traktor.','M300 190 Q245 345 102 316'],
-    ['markt','motorsport','Lieferhof',400,309,'Im Lieferhof führt das Tor mit der Rennflagge zu Box 23.','M300 190 Q365 345 498 316'],
+    ['markt','motorsport','Lieferhof',400,309,'Gib Charlie, der P1-Taube auf dem Markt, ein Körnerbrot aus der Bäckerei.','M300 190 Q365 345 498 316'],
   ];
   const places={markt:'Markt',wald:'Hanks Wald',einbruch:'Waschhof',provence:'Provence',motorsport:'Box 23'};
   const visited=new Set();
@@ -52,6 +53,8 @@ const chapters=(()=>{
     try{if(localStorage.getItem('bkw.visited.'+id)==='1')visited.add(id)}catch{}
   }
   const forestOpen=()=>known.has('wald');
+  const pitOpen=()=>known.has('motorsport');
+  if(lastRoom==='motorsport'&&!pitOpen())lastRoom='lieferhof';
   if(lastRoom==='wald'&&!forestOpen())lastRoom='obstgarten';
   function visit(id){
     const c=find(id);
@@ -63,7 +66,7 @@ const chapters=(()=>{
   }
   // A legacy unlock proves that the world was reached before per-room tracking.
   for(const c of list){
-    if(known.has(entry(c))&&entry(c)!=='markt'&&!c.scenes.some(id=>visited.has(id)))visit(entry(c));
+    if(!gates[entry(c)]&&known.has(entry(c))&&entry(c)!=='markt'&&!c.scenes.some(id=>visited.has(id)))visit(entry(c));
   }
   visit(lastRoom);
   fresh.clear();
@@ -215,5 +218,6 @@ const chapters=(()=>{
     if(from==='motorsport' && to==='lieferhof')return false;
     return find(from)!==find(to);
   }
-  return {cancel,show,visit,needsIntro,forestOpen,openForest:()=>unlock(find('wald'))};
+  return {cancel,show,visit,needsIntro,forestOpen,openForest:()=>unlock(find('wald')),
+    pitOpen,openPit:()=>unlock(find('motorsport'))};
 })();

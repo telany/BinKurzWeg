@@ -4,6 +4,10 @@ const inventory = (() => {
       name:'Rathausschlüssel', description:'Vom Bürgermeister persönlich. In zwanzig Raten.',
       icon:'<path stroke="#b87726" stroke-width="8" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path stroke="#ffda68" stroke-width="4" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path fill="#95c844" d="M5 18Q0 5 11 6Q19-2 23 9Q32 14 23 23Q12 30 5 18Z"/><circle cx="15" cy="15" r="5" fill="#ffe17a"/>',
     },
+    grainBread: {
+      name:'Körnerbrot', description:'Für Charlie mit dem P1-Abzeichen. Auf dem Markt anklicken oder bei ihm E drücken.',
+      icon:'<path fill="#b86532" stroke="#572e24" d="M3 30Q3 12 24 11T45 30Q45 38 24 38T3 30Z"/><path stroke="#ffe199" stroke-width="3" d="M12 25l5-8m3 8 6-9m3 10 6-7M9 29l2 1m11 1 2-1m11 2 3-2"/>',
+    },
     pear: {
       name:'Birne', description:'Die einzige aus dem Korb ohne Druckstelle.',
       icon:'<path d="M24 13Q23 6 29 3" stroke="#925329" stroke-width="3"/><path fill="#79ac39" d="M24 10Q12 12 10 3Q21 2 24 10Z"/><path fill="#d6de46" d="M24 11C15 11 19 19 12 25C3 35 12 45 24 44S44 35 36 25C29 18 33 11 24 11Z"/><path d="M15 34Q14 31 18 27" stroke="#fff7a4" stroke-width="3"/>',
@@ -80,7 +84,9 @@ const inventory = (() => {
       flowers = saved.flowers ?? {eingang:saved.pickedFlowerX ?? 472};
     }
     if (Number.isInteger(saved?.brokenWindow)) {
-      brokenWindow = saved.brokenWindow;
+      // Earlier saves allowed all 34 panes. Keep the side of the entrance.
+      const id = saved.brokenWindow;
+      brokenWindow = (id<=5 || (id>=11 && id<=15) || (id>=21 && id<=26) || id===32) ? 15 : 16;
       items.delete('brick');
     }
     given = saved?.ringGiven === true;
@@ -101,6 +107,11 @@ const inventory = (() => {
   function save() {
     try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow})); } catch {}
     sync();
+  }
+  function giveBread() {
+    if (!items.delete('grainBread')) return false;
+    save();
+    return true;
   }
   function giveRing() {
     if (!items.delete('annualRing')) return false;
@@ -149,7 +160,7 @@ const inventory = (() => {
       const use = usable ? item.use : null;
       const row = document.createElement(use ? 'button' : 'div');
       let description = item.description;
-      if (id==='brick' && use) description = 'Auswählen und ein beleuchtetes Fenster anklicken.';
+      if (id==='brick' && use) description = 'Auswählen und ein Fenster direkt neben der Eingangstür anklicken.';
       if (id==='dandelion') description = Object.keys(flowers).map(id=>rooms[id]?.name).filter(Boolean).join(' · ');
       const name = id==='dandelion' ? item.name+' × '+Object.keys(flowers).length : item.name;
       if (id==='glubschi' && room==='wald') description = 'Auswählen und dann den Baum anklicken.';
@@ -182,7 +193,7 @@ const inventory = (() => {
     pickDandelion, pickedFlowerX:()=>flowers[room],
     breakWindow, brokenWindow:()=>brokenWindow,
     brickFound:()=>brokenWindow!==null || items.has('brick'),
-    giveRing, ringFound:()=>given || items.has('annualRing'),
+    giveBread, giveRing, ringFound:()=>given || items.has('annualRing'),
     deselect:()=>select(null),
     leave() {
       select(null);

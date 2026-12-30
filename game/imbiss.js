@@ -109,6 +109,40 @@ const snackVan=(()=>{
     ctx.fillText('GESCHLOSSEN',0,194,402);
     ctx.restore();
   }
+  function pitGate(){
+    ctx.save();
+    ctx.translate(1330,452);
+    ctx.lineJoin='round';
+    ctx.strokeStyle=ink;
+    ctx.lineWidth=4;
+    // Fit the two iron leaves to the inside of the painted arch.
+    ctx.clip(new Path2D('M-96 0V-130 A96 96 0 0 1 96 -130V0Z'));
+    ctx.fillStyle='#28193445';
+    ctx.fillRect(-96,-226,192,226);
+    for(const side of [-1,1]){
+      ctx.save();
+      ctx.scale(side,1);
+      for(let x=22;x<96;x+=23){
+        const top=-125-Math.sqrt(94*94-x*x);
+        path('M'+(x-4)+' 0 V'+(top+16)+' l-5 1 9 -17 9 17 -5 -1 V0Z',blue);
+      }
+      path('M0 0V-214H8V0Z',blue);
+      path('M5 -186 Q55 -186 99 -145 V-130 Q55 -172 5 -172Z',blue);
+      path('M4 -32H98V-17H4Z',blue);
+      path('M5 -107H98V-91H5Z',blue);
+      for(const y of [-99,-25])oval(82,y,4,4,'#ffcb64');
+      ctx.restore();
+    }
+    ctx.lineWidth=6;
+    path('M-18 -108 V-127 A18 18 0 0 1 18 -127 V-108','#d6d5dc');
+    ctx.lineWidth=4;
+    path('M-10 -108 V-127 A10 10 0 0 1 10 -127 V-108',ink);
+    ctx.beginPath();ctx.roundRect(-32,-114,64,50,9);
+    ctx.fillStyle='#ffda45';ctx.fill();ctx.stroke();
+    ctx.fillStyle=ink;ctx.font='900 30px system-ui';ctx.textAlign='center';
+    ctx.fillText('P1',0,-78);
+    ctx.restore();
+  }
   function draw(now,bg,pose){
     const van=picture('imbiss');
     const active=started!==null;
@@ -121,6 +155,7 @@ const snackVan=(()=>{
     ctx.scale(1+zoom*1.78,1+zoom*1.78);
     ctx.translate(-836,-470+zoom*61);
     ctx.drawImage(bg,0,0,1672,941);
+    if(!chapters.pitOpen())pitGate();
     drawDandelions();
     oval(837,611,362,26,'#73393044',0,false);
     ctx.save();
@@ -161,7 +196,10 @@ const snackVan=(()=>{
       drawCartoonTanya(now,now<punchUntil?3:pose,player.x,player.y,100+(player.y-480)*.08,player.face);
     }
     ctx.restore();
-    if(!active)drawExits();
+    if(!active){
+      drawExits();
+      drawHitFeedback(now);
+    }
   }
   return {reset,click,punch,draw,busy:()=>started!==null};
 })();

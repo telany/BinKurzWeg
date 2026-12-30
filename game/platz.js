@@ -1,6 +1,7 @@
 const square=(()=>{
-const assets=['platz','posten','schuetzen','sani','sani-piks','pflaster','flugzeuge'];
-let town,guards,gunners,medic,syringe,pavement,planes,ambient,seconds;
+const assets=['platz','posten','schuetzen','sani','sani-piks','pflaster','flugzeuge','platz-bluete'];
+let town,guards,gunners,medic,syringe,pavement,planes,flower,ambient,seconds;
+const bloom={x:567,y:864};
 const sounds=new Map();
 const lines=[
   'Nicht bewegen. Ich hab das im Chat gelesen.',
@@ -13,7 +14,7 @@ const lines=[
 let lastLine='';
 function preload(){assets.forEach(picture)}
 function prepare(){
-  [town,guards,gunners,medic,syringe,pavement,planes]=assets.map(picture);
+  [town,guards,gunners,medic,syringe,pavement,planes,flower]=assets.map(picture);
   canvas.style.cursor='crosshair';
   seconds=0;
   reset();
@@ -308,7 +309,10 @@ function draw(dt){
   landscape(c,seconds);
   drawPots();
   for(const e of enemies)drawEnemy(e);
-  drawDandelions();
+  if(flower.naturalWidth && inventory.pickedFlowerX()==null){
+    oval(bloom.x+3,bloom.y+32,23,5,'#40241666',-.08,false);
+    c.drawImage(flower,bloom.x-27,bloom.y-11,54,54);
+  }
   for(const f of fx)label(f.text,f.x,f.y-(t-f.at)*120,54,'#ffde65');
   c.restore();
   if(flash>0||help?.revive){
@@ -343,9 +347,9 @@ function fire(event){
   const x=(event.clientX-r.left)*1672/r.width,y=(event.clientY-r.top)*941/r.height;
   const target=enemies.find(e=>e.down===null&&t>=e.born&&Math.abs(x-e.x-e.side*e.w*.5)<e.w*.55&&y>e.y-e.w*1.05&&y<e.y+4);
   const pot=pots.find(p=>!p.bits&&c.isPointInPath(p.mask,x,y));
-  const [cx,cy,size]=flowerSpots.kirchplatz[0];
-  const hitFlower=inventory.pickedFlowerX()==null &&
-    ((x-cx)/(23*size))**2+((y-cy-9*size)/(30*size))**2<=1;
+  const {x:cx,y:cy}=bloom;
+  const hitFlower=flower.naturalWidth && inventory.pickedFlowerX()==null &&
+    ((x-cx)/32)**2+((y-cy-13)/36)**2<=1;
   if(mode==='ready'){
     if(!target&&!pot&&!hitFlower)return;
     front();mode='play';hint.textContent='Rotes Ausrufezeichen? Gleich schießt er!';
