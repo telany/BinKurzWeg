@@ -51,9 +51,12 @@ const gameAudio = {
 
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
-  'market-music': -5,
+  rise: -26, 'market-music': -5,
   'shop-bell': -11,
-  scherben: -7, schuss: -7, magazin: -3, piks: -8,
+  // Keep the seated man's replies around -23 LUFS, just below the market voices.
+  'sessel-1': -4, 'sessel-2': -3, 'sessel-3': -3, 'sessel-4': -2.5,
+  'sessel-5': -4, 'sessel-6': -3.5, 'sessel-7': -4,
+  rollladen: -8, scherben: -7, schuss: -7, magazin: -3, piks: -8,
   diesel: -6, horn: -6,
   tracks: -4, impact: -5,
   garden: -2, coo: -13, squeak: -14, snip: -3, sputter: -5, rustle: -4,
@@ -90,24 +93,28 @@ function effect(name, channel='sound', spatial=null) {
   return clip;
 }
 
-let marketMusic;
-function syncMarketMusic() {
-  if (!canPunch() || document.hidden || navigator.userActivation?.hasBeenActive===false) {
-    marketMusic?.pause();
-    return;
+let marketMusic, titleMusic;
+function syncMusic() {
+  const title=!room && !document.hidden;
+  const market=!document.hidden && canPunch() && navigator.userActivation?.hasBeenActive!==false;
+  if (!title) titleMusic?.pause();
+  if (!market) marketMusic?.pause();
+  if (!title && !market) return;
+
+  const clip=title ? (titleMusic ??= effect('rise','music'))
+                   : (marketMusic ??= effect('market-music','music'));
+  clip.loop=true;
+  if (audioContext?.state==='suspended' && navigator.userActivation?.hasBeenActive!==false) {
+    audioContext.resume();
   }
-  if (!marketMusic) {
-    marketMusic = effect('market-music','music');
-    marketMusic.loop = true;
-  }
-  if (audioContext?.state==='suspended') audioContext.resume();
-  if (marketMusic.paused) marketMusic.play().catch(error => {
+  if (clip.paused) clip.play().catch(error => {
     if (!['NotAllowedError','AbortError'].includes(error.name)) console.warn(error);
   });
 }
-window.addEventListener('pointerdown', syncMarketMusic);
-window.addEventListener('keydown', e => { if (!e.repeat) syncMarketMusic(); });
-document.addEventListener('visibilitychange', syncMarketMusic);
+window.addEventListener('pointerdown', syncMusic);
+window.addEventListener('pointerup', syncMusic);
+window.addEventListener('keydown', e => { if (!e.repeat) syncMusic(); });
+document.addEventListener('visibilitychange', syncMusic);
 
 function ringDoorBell() {
   if (soundSlider.valueAsNumber) playClip('shop-bell');
@@ -197,8 +204,16 @@ hints.onchange = () => {
 };
 const settingsButton=document.querySelector('#settings');
 const resumeButton=document.querySelector('#resume');
+function roomName(id) {
+  switch(id){
+    case 'wursthausen': return 'markt';
+    case 'ausbruch': return 'einbruch';
+    case 'negativ': return 'eingang';
+    default: return id;
+  }
+}
 let lastRoom='';
-try { lastRoom=localStorage.getItem('bkw.lastRoom') || ''; } catch { /* Session only. */ }
+try { lastRoom=roomName(localStorage.getItem('bkw.lastRoom') || ''); } catch { /* Session only. */ }
 function rememberRoom(current) {
   if (current) {
     lastRoom=current;

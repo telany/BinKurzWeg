@@ -15,29 +15,33 @@ const rooms = {
     exits:[{x:95,y:590,arrow:'←',to:'markt',reached:x=>x<66}],
   },
   lieferhof: {
-    name:'Lieferhof', art:'yard', start:[830,815,-1], entries:{motorsport:[1370,690,-1]},
+    name:'Lieferhof', art:'hof', start:[830,815,-1], entries:{motorsport:[1370,690,-1]},
     exits:[
       {x:830,y:898,arrow:'↓',to:'markt',reached:(x,y)=>y>897},
-      {x:1370,y:556,arrow:'↑',to:'motorsport',label:'Box 23 · Telany Motorsport',
-        reached:(x,y)=>x>1230 && x<1520 && y<550},
+      {x:1330,y:526,arrow:'↑',to:'motorsport',label:'Box 23 · Telany Motorsport',
+        reached:(x,y)=>x>1230 && x<1430 && y<550},
     ],
   },
   gasse: {
-    name:'Gasse', art:'lane', start:[165,705,1], entries:{ausbruch:[1490,705,-1]},
+    name:'Gasse', art:'lane', start:[165,705,1], entries:{einbruch:[1490,705,-1],wohnzimmer:[468,607,1]},
     exits:[
+      {x:469,y:353,arrow:'↑',to:'wohnzimmer',reached:(x,y)=>x>432 && x<505 && y<537},
       {x:52,y:713,arrow:'←',to:'markt',reached:x=>x<60},
-      {x:1620,y:705,arrow:'→',to:'ausbruch',reached:x=>x>1610},
+      {x:1620,y:705,arrow:'→',to:'einbruch',reached:x=>x>1610},
     ],
   },
-  ausbruch: {
-    name:'Tanya und Lany brechen aus', art:'courtyard', start:[925,825,-1], entries:{negativ:[1130,815,1]},
+  wohnzimmer: {
+    name:'Wohnzimmer', art:'stube', start:[168,680,1], entries:{},
+    exits:[{x:129,y:409,arrow:'←',to:'gasse',reached:(x,y)=>x<200 && y<609}],
+  },
+  einbruch: {
+    name:'Einbruch', art:'courtyard', start:[925,825,-1], entries:{eingang:[1130,815,1]},
     exits:[{x:54,y:810,arrow:'←',to:'gasse',reached:x=>x<60}],
   },
-  negativ: {
-    name:'Vor der Nervenheilanstalt', art:'grounds', start:[556,851,1], entries:{},
+  eingang: {
+    name:'Eingang', art:'grounds', start:[556,851,1], entries:{},
     exits:[
-      {x:54,y:810,arrow:'←',to:'ausbruch',reached:x=>x<60},
-      {x:1610,y:802,arrow:'→',to:'lieferhof',reached:x=>x>1600},
+      {x:54,y:810,arrow:'←',to:'einbruch',reached:x=>x<60},
     ],
   },
   obstgarten: {
@@ -74,7 +78,7 @@ function picture(name) {
 const forestChat = document.querySelector('#forest-chat');
 let chatTimeout, babyClip, babyTime = -Infinity;
 function canPunch() {
-  return ['markt','kruste','gasse','lieferhof','obstgarten'].includes(room);
+  return ['markt','kruste','gasse','wohnzimmer','lieferhof','obstgarten'].includes(room);
 }
 
 function prepareRoom(from) {
@@ -83,14 +87,14 @@ function prepareRoom(from) {
   if (rooms[room].art) picture(rooms[room].art);
   if (forest) picture('tanya');
   if (room==='gasse') for (const bin of laneBins) bin.hit=-Infinity;
-  const escapeRoom=room==='ausbruch' || room==='negativ';
+  const escapeRoom=room==='einbruch' || room==='eingang';
   if (escapeRoom) picture('duo');
-  if (room==='ausbruch' && from!=='negativ') {
+  if (room==='einbruch' && from!=='eingang') {
     washStarted=null;
     keyVisible=false;
     hasKey=false;
   }
-  if (room==='negativ') {
+  if (room==='eingang') {
     kickStart=-Infinity;
     keyVisible=false;
     hasKey=true;
@@ -106,7 +110,11 @@ function prepareRoom(from) {
   const help=document.querySelector('.controls span');
   help.removeAttribute('title');
   help.innerHTML='<kbd>WASD</kbd> / Pfeile · Zum Laufen ziehen' +
-    (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='ausbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
+    (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='einbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
+  if(room==='gasse')picture('stube');
+  if(room==='wohnzimmer'){sootAt=-Infinity;livingRoom.prepare();}
+  if(room==='gasse'||room==='wohnzimmer')help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Haustür');
+  if(room==='lieferhof')snackVan.reset();
   roadTrip.prepare();
   motorsport.prepare(from);
   if (room==='kruste' || room==='markt') {
@@ -117,9 +125,11 @@ function prepareRoom(from) {
 }
 
 function accessible(x,y) {
+  if(room==='wohnzimmer')return livingRoom.accessible(x,y);
+  if(room==='lieferhof')return y>=(x>470&&x<1195?625:525);
   if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
-  if (room==='negativ') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
-  if (room==='ausbruch') return y>=755 && x<1575;
+  if (room==='eingang') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
+  if (room==='einbruch') return y>=755 && x<1575;
   if (room==='wald') return y>=Math.max(655,789-x*0.082) && y<=890 && x>=135;
   if (room!=='markt') return y>=(room==='obstgarten'?465:525);
   if (x<733) {
@@ -177,6 +187,16 @@ function drawExits() {
 }
 
 function interactAt(x,y) {
+  if(room==='gasse' && x>427 && x<511 && y>310 && y<508){
+    location.hash='wohnzimmer';
+    return true;
+  }
+  if(room==='wohnzimmer' && x<192 && y>191 && y<590){
+    location.hash='gasse';
+    return true;
+  }
+  if(room==='wohnzimmer'&&livingRoom.click(x,y))return true;
+  if(room==='lieferhof'&&snackVan.click(x,y))return true;
   if (room==='markt' && x>346 && x<405 && y>302 && y<430) {
     location.hash='kruste';
     return true;
@@ -185,7 +205,7 @@ function interactAt(x,y) {
     location.hash='markt';
     return true;
   }
-  if (room==='lieferhof' && x>1230 && x<1520 && y>170 && y<525) {
+  if (room==='lieferhof' && x>1230 && x<1430 && y>230 && y<525) {
     location.hash='motorsport';
     return true;
   }
@@ -195,8 +215,8 @@ function interactAt(x,y) {
   }
   const exit=rooms[room].exits.find(e=>Math.hypot(x-e.x,y-e.y)<48);
   if (exit) { location.hash=exit.to; return true; }
-  if (room==='ausbruch') return courtyardAction(x,y);
-  if (room==='negativ') return groundsAction(x,y);
+  if (room==='einbruch') return courtyardAction(x,y);
+  if (room==='eingang') return groundsAction(x,y);
   if (room!=='wald') return false;
   if (Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
   return false;
@@ -426,7 +446,7 @@ function courtyardAction(x=player.x,y=500) {
       : hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
       : 'Tanya: Seit wann klappern Socken?');
   } else if (x>1130 && y>275 && y<695) {
-    if (hasKey) location.hash='negativ';
+    if (hasKey) location.hash='eingang';
     else courtyardSay(keyVisible ? 'Lany: Der Schlüssel steckt noch in der Maschine!'
       : 'Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
   } else if (y>150 && y<330 && x>185 && x<610) {
@@ -473,7 +493,7 @@ let kickStart=-Infinity;
 const kickDuration=660, contactTime=300;
 const groundsLines={
   bin:['Tanya: Alles Negative muss weg. Soll ich dich da reinstecken, Einhörnchen?',
-    'Lany: Trau dich! Du zuerst!'],
+    'Lany: Trau dich!'],
   door:['Tanya: Wir wollen ausbrechen. Muss ich dafür erst mal rein?',
     'Lany: Klingel doch. Vielleicht lassen sie uns draußen.'],
   sheep:['Tanya: Datsch? Bist du hier das Wachschaf?',
@@ -648,7 +668,7 @@ function drawDuo(now,pose) {
   ctx.scale(-face*scale,scale);
   if (sheet.naturalWidth) {
     const age=now-kickStart;
-    if (room==='negativ' && age>=0 && age<kickDuration) drawKick(sheet,age);
+    if (room==='eingang' && age>=0 && age<kickDuration) drawKick(sheet,age);
     else ctx.drawImage(sheet,left,0,right-left,1024,left-center,-995,right-left,1024);
   }
   ctx.restore();
@@ -674,7 +694,51 @@ function nearestBin(x) {
   return laneBins.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);
 }
 
+// The front door opens inward. Keep the painted arch, steps and bins intact.
+function drawOpenDoor(){
+  ctx.save();
+  ctx.lineWidth=3;
+  ctx.strokeStyle='#191320';
+  const opening=new Path2D('M431 475V348C431 300 504 299 504 348V475Z');
+  ctx.fillStyle='#774438';ctx.fill(opening);ctx.stroke(opening);ctx.clip(opening);
+  const inside=picture('stube');
+  if(inside.naturalWidth){
+    ctx.drawImage(inside,480,0,800,941,392,311,148,174);
+    ctx.fillStyle='#4b1f3450';ctx.fillRect(430,310,78,166);
+  }
+  const panel=new Path2D('M430 475V342Q437 299 453 342L453 463Z');
+  ctx.fillStyle='#56bc91';ctx.fill(panel);ctx.stroke(panel);
+  ctx.strokeStyle='#276c58';ctx.lineWidth=2;
+  ctx.strokeRect(436,351,10,49);ctx.strokeRect(436,410,10,43);
+  ctx.strokeStyle='#191320';oval(448,405,4,6,'#ffe45a');
+  ctx.restore();
+}
+
+let sootAt=-Infinity;
+function tapHearth(now){
+  const x=player.x+player.face*65;
+  if(player.y>690||x<635||x>1108)return;
+  sootAt=now;
+  flash={x,y:548,until:now+145};
+  speech={text:'Tanya: Da pass ich durch.',x:875,y:337,until:now+1870};
+  playClip('slap');
+}
+function drawSoot(now){
+  const age=(now-sootAt)/1000;
+  if(age>1.6)return;
+  ctx.save();
+  for(let i=0;i<42;i++){
+    const t=age-(i%8)*.07;
+    if(t<0||t>1)continue;
+    ctx.globalAlpha=.82*(1-t*t);
+    const x=875+((i*71)%183-91)+Math.sin(i+t*6)*10;
+    oval(x,390+192*t*t,2+i%5,2+i%3,'#21171b',i,false);
+  }
+  ctx.restore();
+}
+
 function drawLaneBins(now,bg) {
+  drawOpenDoor();
   ctx.save();
   ctx.lineWidth=3;
   ctx.lineCap='round';
@@ -750,6 +814,7 @@ function drawRoom(now,walking) {
   const bg=picture(rooms[room].art);
   if (!bg.naturalWidth) { ctx.clearRect(0,0,1672,941); return; }
   const pose=walking ? [0,1,0,2][Math.floor(now/115)%4] : 0;
+  if(room==='lieferhof'){snackVan.draw(now,bg,pose);return;}
   if (room==='obstgarten') {
     gardenScene.draw(now,pose,bg);
     if (mower.started===null) drawExits();
@@ -770,15 +835,17 @@ function drawRoom(now,walking) {
     ctx.save(); ctx.translate(x,y); ctx.scale(-face,1);
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*0.45,-size*0.974,size,size);
     ctx.restore();
-  } else if (room==='ausbruch' || room==='negativ') {
-    if (room==='ausbruch') drawCourtyard(now,bg);
+  } else if (room==='einbruch' || room==='eingang') {
+    if (room==='einbruch') drawCourtyard(now,bg);
     else drawGrounds(now,bg);
     drawDuo(now,pose);
   } else {
     if (room==='gasse') drawLaneBins(now,bg);
+    if (room==='wohnzimmer') livingRoom.background(now);
     oval(x,y,46,9,'#55253b44',0,false);
     drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
-    if (room==='gasse' || room==='kruste') drawHitFeedback(now);
+    if (room==='wohnzimmer') livingRoom.foreground(now);
+    if (room==='gasse' || room==='kruste' || room==='wohnzimmer') drawHitFeedback(now);
   }
   drawExits();
 }

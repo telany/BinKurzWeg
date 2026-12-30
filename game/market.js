@@ -70,12 +70,12 @@ function openMarket() {
   motorsport.stop();
   keys.clear();
   pointer = null;
-  const next = location.hash === '#wursthausen' ? 'markt' : location.hash.slice(1);
+  const next = roomName(location.hash.slice(1));
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
   rememberRoom(room);
   if (marketMusic) marketMusic.muted=false;
-  syncMarketMusic();
+  syncMusic();
   market.hidden = !room;
   forestChat.replaceChildren();
   updateChat();
@@ -83,6 +83,7 @@ function openMarket() {
   if (market.hidden) return;
   const [x,y,face] = rooms[room].entries[from] || rooms[room].start;
   Object.assign(player, {x,y,face,stunnedUntil: 0});
+  if (!from) livingRoom.reset();
   if (!from) Object.assign(mayor, {x: 856, y: 790, speed: 0, hits: 0, hit: undefined});
   if (!from) for (const item of breakables) item.hit=-Infinity;
   prepareRoom(from);
@@ -107,9 +108,11 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape') location.hash = '';
   if (e.code==='KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (room==='markt' && Math.hypot(player.x-375,player.y-438)<105) location.hash='kruste';
+    else if (room==='gasse' && Math.hypot(player.x-468,player.y-525)<115) location.hash='wohnzimmer';
+    else if (room==='wohnzimmer' && Math.hypot(player.x-130,player.y-602)<145) location.hash='gasse';
     else if (room==='kruste' && player.x<285) location.hash='markt';
   }
-  if ((room==='ausbruch' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+  if ((room==='einbruch' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     if (!e.repeat) {
       if (room==='motorsport') motorsport.interact();
@@ -157,7 +160,7 @@ canvas.onpointerdown = e => {
   }
   if (interactAt(target.x,target.y)) return;
   // Stop at the foot of the stairs when the clicked step is above the walkable area.
-  if (room==='negativ' && target.x>=606 && target.x<=1066 && target.y>537) {
+  if (room==='eingang' && target.x>=606 && target.x<=1066 && target.y>537) {
     target.y=Math.max(target.y,660);
   }
   pointer=target;
@@ -177,6 +180,7 @@ canvas.onpointerup = () => { if (room==='provence' || room==='motorsport') point
 canvas.ondblclick = e => {
   if (room==='provence') { roadTrip.honk(); return; }
   if (e.button!==0 || !canPunch()) return;
+  if (room==='wohnzimmer' && pointer?.onArrival) return;
   const box=canvas.getBoundingClientRect();
   const dx=(e.clientX-box.left)*canvas.width/box.width-player.x;
   if (Math.abs(dx)>10 && performance.now()>=player.stunnedUntil) player.face=Math.sign(dx);
@@ -198,12 +202,14 @@ function punch() {
   if (room==='motorsport') { motorsport.action(); return; }
   if (room==='provence') { roadTrip.honk(); return; }
   if (room==='stadt') { location.hash='provence'; return; }
-  if (room === 'ausbruch') { courtyardAction(); return; }
-  if (room === 'negativ') { groundsAction(); return; }
+  if (room === 'einbruch') { courtyardAction(); return; }
+  if (room === 'eingang') { groundsAction(); return; }
   if (room === 'wald') { babyTalk(); return; }
+  if (room==='lieferhof' && snackVan.punch()) return;
   if (now < player.stunnedUntil || (punchUntil && now < punchUntil + 90)) return;
   pointer = null;
   punchUntil = now + 165;
+  if (room==='wohnzimmer') return livingRoom.hit(now);
   if (room==='kruste') {
     const fist = player.x + player.face*65;
     const target = bakeryTargets.reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
@@ -425,12 +431,12 @@ const mailbox = props.find(obj => obj.sound === 'mail');
 const marketVendor = props.find(obj => obj.sound === 'vendor');
 // Recording numbers follow the original order of each character's lines.
 const voiceRoles = ['baker','vendor','tin'];
+const voiceTests = [...voiceRoles.map(name => props.find(obj => obj.sound === name)), livingRoom.reader];
 let voiceSample = 0;
 document.querySelector('#test-voice').onclick = () => {
   stopReaction();
-  const name = voiceRoles[voiceSample % voiceRoles.length];
-  const lines = props.find(obj => obj.sound === name).lines;
-  const number = Math.floor(voiceSample++ / voiceRoles.length) % lines.length + 1;
+  const {sound:name,lines} = voiceTests[voiceSample % voiceTests.length];
+  const number = Math.floor(voiceSample++ / voiceTests.length) % lines.length + 1;
   speakLine(name,{recording:name + '-' + number});
 };
 let blinkAt = 2200;
@@ -867,7 +873,7 @@ function draw(now) {
     return;
   }
   if (dx || dy) pointer = null;
-  if ((room==='negativ' && now-kickStart<kickDuration) || (room==='obstgarten' && mower.started!==null)) {
+  if ((room==='lieferhof' && snackVan.busy()) || (room==='eingang' && now-kickStart<kickDuration) || (room==='obstgarten' && mower.started!==null)) {
     dx=dy=0;
     pointer=null;
   }

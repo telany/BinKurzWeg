@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#081b28"/>
+  <g fill="none" stroke="#fff1d7" stroke-width="3.1" stroke-linecap="round">
+    <path d="M13 55Q17 36 27 26"/>
+    <path id="seed" d="M27 26V9m-6 4 6 4 6-4"/>
+    <use href="#seed" transform="rotate(45 27 26)"/>
+    <use href="#seed" transform="rotate(90 27 26)"/>
+    <use href="#seed" transform="rotate(135 27 26)"/>
+    <use href="#seed" transform="rotate(180 27 26)"/>
+    <use href="#seed" transform="rotate(225 27 26)"/>
+    <use href="#seed" transform="rotate(270 27 26)"/>
+    <use href="#seed" transform="rotate(315 27 26)"/>
+    <path d="M46 23l8-10m-5-3 2 7 7-1" stroke-width="2.6"/>
+  </g>
+  <circle cx="27" cy="26" r="5" fill="#fff1d7"/>
+  <path d="M18 57Q31 45 56 41L52 45 57 47Q35 50 18 57" fill="#ff397e"/>
+</svg>
