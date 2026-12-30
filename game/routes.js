@@ -54,7 +54,10 @@ const rooms = {
   provence: {
     name:'Unternehmen Ackergold', art:'provence', start:[480,787,1], entries:{}, exits:[],
   },
-  stadt: {
+  hafen: {
+    name:'2042 – Sturmflut', art:'hafen', start:[0,0,1], entries:{}, exits:[],
+  },
+  kirchplatz: {
     name:'In der Provence – Kirchplatz', art:'platz', start:[480,787,1], entries:{}, exits:[],
   },
   motorsport: {
@@ -111,12 +114,14 @@ function prepareRoom(from) {
   help.removeAttribute('title');
   help.innerHTML='<kbd>WASD</kbd> / Pfeile · Zum Laufen ziehen' +
     (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='einbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
+  if (forest) help.textContent='H · Mit Hank reden';
   if(room==='gasse'){picture('stube');streetCrew.prepare();}
   if(room==='wohnzimmer'){sootAt=-Infinity;livingRoom.prepare();}
   if(room==='gasse'||room==='wohnzimmer')help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Haustür');
   if(room==='lieferhof')snackVan.reset();
   roadTrip.prepare();
-  motorsport.prepare(from);
+  storm.prepare();
+  motorsport.prepare();
   if (room==='kruste' || room==='markt') {
     help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Ladentür');
     if (from && (room==='kruste' || from==='kruste')) ringDoorBell();
@@ -305,27 +310,41 @@ const hollow = (() => {
   const target = document.querySelector('#hollow');
   const foot = {x:760, y:786, face:-1};
   let started = null;
+  let scout = false;
   target.onclick = () => {
     keys.clear();
     canvas.focus({preventScroll:true});
     pointer = {...foot, onArrival(now) {
       Object.assign(player,foot);
+      scout = inventory.selected()==='glubschi';
+      inventory.deselect();
       started = now;
       market.classList.add('searching');
     }};
   };
   function reset() {
+    scout = false;
     started = null;
     target.hidden = true;
     market.classList.remove('searching');
   }
   function draw(now, sheet, bg, pose) {
-    const t = started === null ? 0 : (now-started)/1000;
-    if (t >= 3.8) {
+    const elapsed = started === null ? 0 : (now-started)/1000;
+    if (elapsed >= (scout ? 4.6 : 3.8)) {
       started = null;
       market.classList.remove('searching');
-      inventory.notify('Nur Staub. Und jetzt hab ich Rinde im Haar.');
+      if (scout) {
+        babyTalk();
+        if (inventory.ringFound()) inventory.notify('Glubschi hat schon alles durchkämmt.');
+        else inventory.add('annualRing', 'Glubschi hat einen goldenen Jahresring gefunden!');
+      } else if (inventory.ringFound()) {
+        inventory.notify('Nur Staub. Und jetzt hab ich Rinde im Haar.');
+      } else {
+        inventory.notify('Da funkelt was! Meine Hand passt nicht durch den Spalt.');
+      }
+      scout = false;
     }
+    const t = scout || started === null ? 0 : elapsed;
     const ease = (a,b) => {
       const u = clamp((t-a)/(b-a),0,1);
       return u*u*(3-2*u);
@@ -346,6 +365,7 @@ const hollow = (() => {
     if (sheet.naturalWidth) ctx.drawImage(sheet,pose*724,0,724,724,-size*.45,-size*.974,size,size);
     ctx.restore();
 
+    if (scout) drawScout(now,elapsed);
     // The upper body disappears behind the carved edge of the hollow.
     if (lean>0) {
       ctx.save();
@@ -363,16 +383,57 @@ const hollow = (() => {
       ctx.clip();
       ctx.drawImage(bg,0,0,1672,941);
       ctx.restore();
+      if (!inventory.ringFound()) {
+        ctx.save();
+        ctx.globalAlpha = lean;
+        ctx.translate(603,463);
+        const size = 8+5*Math.sin(t*9);
+        oval(0,0,2,size,'#ffe899',0,false);
+        oval(0,0,size,2,'#fff5d0',0,false);
+        ctx.restore();
+      }
       for (let i=0;i<12;i++) {
         const f=(t*1.4+i*.37)%1;
         oval(682+Math.sin(i*31)*f*65,535+160*f*f,2,2,'rgba(239,227,201,'+lean*(1-f)+')',0,false);
       }
     }
   }
+  function drawScout(now,t) {
+    // Follow the roots from Tanya's pocket to the opening, then retrace the path.
+    const u = Math.min(t,4.6-t);
+    const points = [
+      [0,739,673,0], [.35,712,695,.46], [.7,668,677,.46],
+      [1.1,625,612,.44], [1.5,612,520,.42], [1.8,623,493,.32], [2,628,487,0],
+    ];
+    const i=points.findIndex(p=>p[0]>u);
+    if (i<1) return;
+    const [a,x,y,s]=points[i-1];
+    const [b,x2,y2,s2]=points[i];
+    const f=(u-a)/(b-a);
+    ctx.save();
+    ctx.translate(x+(x2-x)*f,y+(y2-y)*f-4*Math.abs(Math.sin(u*19)));
+    const scale=s+(s2-s)*f;
+    ctx.scale(scale,scale);
+    ctx.rotate(.1*Math.sin(u*18));
+    if (t>2.3 && !inventory.ringFound()) {
+      ctx.save();
+      ctx.shadowColor='#ffc344';
+      ctx.shadowBlur=8;
+      ctx.lineWidth=10;
+      ctx.strokeStyle='#ffcb63';
+      ctx.beginPath();
+      ctx.arc(32,-62,26,0,2*Math.PI);
+      ctx.stroke();
+      oval(49,-82,5,11,'#fff8d8',0,false);
+      oval(49,-82,11,4,'#fff8d8',0,false);
+      ctx.restore();
+    }
+    drawSpiderBody(now,0,0,t<2.3 ? -7 : 7,true);
+    ctx.restore();
+  }
   return {
     enter() {
       target.hidden = false;
-      target.classList.toggle('marked', hints.checked);
     },
     reset, busy:()=>started!==null, draw,
   };
@@ -391,10 +452,15 @@ function drawSpider(now) {
   ctx.translate(spider.x,spider.y);
   ctx.scale(spider.scale,spider.scale);
   ctx.rotate(Math.sin(now/1230)*0.065+hop*0.14);
+  drawSpiderBody(now,bounce,hop,clamp((player.x-spider.x)/31,-9,9),false);
+  ctx.restore();
+}
+
+function drawSpiderBody(now,bounce,hop,gaze,crawling) {
   ctx.lineJoin='round';
   for(const side of [-1,1]) {
     for(let i=0;i<4;i++) {
-      const tilt=Math.sin(now/420+i*1.7+side)*4+hop*18;
+      const tilt=crawling ? Math.sin(now/55+i*2+side)*12 : Math.sin(now/420+i*1.7+side)*4+hop*18;
       const knee=side*(43+i*11);
       ctx.beginPath(); ctx.moveTo(side*27,22);
       ctx.quadraticCurveTo(side*41,18,knee,-12-i*13-tilt);
@@ -415,13 +481,12 @@ function drawSpider(now) {
   const pearl=ctx.createRadialGradient(-5,-6,16,0,0,43);
   pearl.addColorStop(0,'white'); pearl.addColorStop(0.72,'#f3f2ef'); pearl.addColorStop(1,'#86858c');
   oval(0,0,41,41,pearl);
-  ctx.translate(clamp((player.x-spider.x)/31,-9,9),5-hop*5);
+  ctx.translate(gaze,5-hop*5);
   const radius=23+4*bounce;
   oval(0,0,radius,radius,'#07060a',0,false);
   oval(-8,-10,7,6,'white',-0.5,false);
   oval(10,8,3.8,3.8,'white',0,false);
   oval(4,14,1.8,1.8,'#fff',0,false);
-  ctx.restore();
 }
 
 // Paint soft ribbons once. Only their position and opacity change each frame.
@@ -585,6 +650,7 @@ const groundsLines={
 
 function groundsAction(x=player.x,y=500) {
   if (performance.now()-kickStart<kickDuration) return true;
+  if (arguments.length && pickDandelion(x,y)) return true;
   let topic;
   if (arguments.length && Math.abs(x-player.x)<78 && y>player.y-360 && y<player.y-40) topic='lany';
   else if (y>743) return false;
@@ -699,7 +765,99 @@ function drawDatsch(age,bg) {
   ctx.restore();
 }
 
+const dandelionLeaf=new Path2D('M0 0 L-7 -8 L-3 -7 L-9 -16 L-4 -14 L-7 -22 L-3 -20 L0 -31 L5 -19 L2 -20 L7 -12 L3 -14 L6 -6 L2 -8 Z');
+const dandelionBloom=new Path2D('M-16 0 L-12 0 L-16 -6 L-11 -5 L-12 -10 L-8 -8 L-7 -13 L-4 -10 L-2 -15 L1 -11 L5 -14 L5 -10 L10 -12 L9 -7 L14 -9 L12 -4 L17 -5 L14 0 L17 1 Q11 10 1 10 Q-11 10 -16 0Z');
+const dandelionPetals=new Path2D('M-13 0 L-7 3 L-9 -4 L-4 1 L-3 -6 L0 -1 L4 -7 L4 0 L10 -5 L8 2 L14 -1 Q1 13 -13 0Z');
+
+// Flower centres, scale and stem lean on the painted verge.
+const dandelions=[
+  [472,584,.49,-4],[490,582,.32,5],[463,592,.35,-6],
+  [1157,602,.35,-5],[1169,596,.44,4],[1148,618,.33,-4],
+  [1178,647,.46,-5],[1226,663,.63,5],[1429,644,.55,-6],
+  [381,659,.83,5],[362,677,.75,-6],[400,681,.95,6],[421,696,.6,5],
+  [175,697,.9,6],[140,706,1,-7],[112,721,.98,-6],[164,727,.76,5],
+  [1515,712,.48,5],[1485,718,.92,-6],[1504,726,.58,4],
+  [1633,728,.65,6],[1624,739,.94,-6],[1651,748,.62,5]
+];
+
+function pickDandelion(x=player.x,y=player.y) {
+  if (performance.now()-kickStart<kickDuration) return false;
+  let nearest=null, distance=arguments.length ? 28 : 225;
+  for (const [cx,cy,size] of dandelions) {
+    if (cx===inventory.pickedFlowerX()) continue;
+    const d=Math.hypot(cx-x,cy+size*8-y);
+    if (d<distance) {
+      nearest=cx;
+      distance=d;
+    }
+  }
+  if (nearest===null) return false;
+  pointer=null;
+  groundsTopic='';
+  if (inventory.has('dandelion')) inventory.notify('Du hast schon Löwenzahn im Rucksack.');
+  else inventory.pickDandelion(nearest);
+  return true;
+}
+
+function drawDandelions() {
+  for (const [x,y,size,lean] of dandelions) {
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(size,size);
+    ctx.lineJoin='round';
+    ctx.strokeStyle='#211522';
+    ctx.beginPath();
+    ctx.moveTo(-lean,35);
+    ctx.quadraticCurveTo(lean,18,0,4);
+    ctx.lineWidth=6;
+    ctx.stroke();
+    ctx.lineWidth=2.6;
+    ctx.strokeStyle='#a1b541';
+    ctx.stroke();
+    ctx.strokeStyle='#211522';
+    for (const angle of [-1.12,.97,-.45]) {
+      ctx.save();
+      ctx.translate(-lean,36);
+      ctx.rotate(angle+lean*.02);
+      ctx.fillStyle=angle<0?'#69842d':'#9aaf36';
+      ctx.fill(dandelionLeaf);
+      ctx.lineWidth=2;
+      ctx.stroke(dandelionLeaf);
+      ctx.restore();
+    }
+    if (x===inventory.pickedFlowerX()) {
+      // Cover the original painted flower with the remaining leaves.
+      ctx.translate(0,14);
+      ctx.scale(1.35,1.1);
+      for (const angle of [-.65,0,.65]) {
+        ctx.save();
+        ctx.rotate(angle);
+        ctx.fillStyle=angle ? '#69842d' : '#9aaf36';
+        ctx.fill(dandelionLeaf);
+        ctx.lineWidth=1.5;
+        ctx.stroke(dandelionLeaf);
+        ctx.restore();
+      }
+      ctx.restore();
+      continue;
+    }
+    ctx.rotate(lean*.045);
+    ctx.fillStyle='#ffdc26';
+    ctx.fill(dandelionBloom);
+    ctx.lineWidth=2.5;
+    ctx.stroke(dandelionBloom);
+    ctx.fillStyle='#f39a12';
+    ctx.fill(dandelionPetals);
+    ctx.fillStyle='#fff480';
+    ctx.fillRect(-6,-8,2,5);
+    ctx.fillRect(-2,-10,2,6);
+    ctx.fillRect(2,-8,2,4);
+    ctx.restore();
+  }
+}
+
 function drawGrounds(now,bg) {
+  drawDandelions();
   drawDatsch(now-kickStart-contactTime,bg);
   ctx.save();
   for (const x of [644,1028]) {
@@ -904,6 +1062,21 @@ function drawRoom(now,walking) {
   const {x,y,face}=player;
   if (room==='wald') {
     drawMist(now);
+    if (inventory.ringFound() && !inventory.has('annualRing')) {
+      // The tip of the branch just above Hank's hat passes through the ring.
+      ctx.save();
+      ctx.translate(349,202);
+      ctx.rotate(-.16);
+      ctx.shadowColor='#ffc344';
+      ctx.shadowBlur=6;
+      ctx.lineWidth=5;
+      ctx.strokeStyle='#ffcb63';
+      ctx.beginPath();
+      ctx.ellipse(0,0,11,17,0,-.96,Math.PI+.96);
+      ctx.stroke();
+      oval(9,-9,2,4+2*Math.sin(now/600),'#fff8d8',0,false);
+      ctx.restore();
+    }
     for(let i=0;i<38;i++) {
       const light=0.36+Math.sin(now/700+i)*0.28;
       oval((i*347+now/65)%1672,360+i*13+Math.sin(now/1200+i)*16,2,2,'rgba(255,255,255,'+light+')',0,false);

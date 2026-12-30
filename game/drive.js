@@ -24,6 +24,25 @@ const roadTrip = (() => {
   let distance,lane,velocity,elapsed,idle,cue,speechEnd,blast,beep,blocked;
   let engine,horn,foreground,front,tracks,impact;
   const convoyAudio={};
+  // Road position, screen position and proximity of each strike.
+  const strikes=[
+    [780,1210,.84],[2780,745,.63],[4250,1290,1],[6280,580,.68],
+    [8050,1150,.95],[9820,1370,.66],[11200,905,1],[13450,650,.73],
+    [15000,1260,.91],[17300,890,.68],[19200,1330,1],[20600,630,.78],
+    [22500,1130,.89],[24300,840,1],
+  ];
+  let strikeX,force;
+  let clank,crash,crashSide,crashLane;
+  // Sprite bounds in cargo.png and width on the road.
+  const freight=[
+    [98,73,498,520,98], [737,43,402,560,79],
+    [69,722,540,451,112], [738,651,402,550,80],
+  ];
+  const cargo=[
+    [1550,790],[3820,855],[5150,739],[7310,806],[8700,865],
+    [10950,750],[11850,843],[14300,785],[17750,860],[19000,738],
+    [21100,803],[22250,867],[23900,757],
+  ].map(([x,y],i)=>({x,y,sprite:freight[i%freight.length],hit:null}));
   const potholes=[2420,5800,9530,12900,19800,22700];
   const helmet=new Path2D('M155 334 Q156 197 263 176 L282 173 L316 137 L337 144 L330 184 Q375 197 385 253 L349 234 Q246 233 166 345Z');
   document.addEventListener('visibilitychange',()=>{
@@ -32,7 +51,7 @@ const roadTrip = (() => {
     else startEngine();
   });
   function prepare() {
-    const driving=room==='provence', town=room==='stadt';
+    const driving=room==='provence', town=room==='kirchplatz';
     orchard.hidden=!(driving || town);
     if (room==='obstgarten') {
       document.querySelector('.controls span').textContent='Rasenmäher oder Traktor anklicken · Doppelklick oder Leertaste zum Schlagen';
@@ -52,13 +71,16 @@ const roadTrip = (() => {
     canvas.setAttribute('aria-label',town?'Kirchplatz in der Provence. Leertaste für eine neue Fahrt.':
       hint+'. Leertaste oder Doppelklick zum Hupen.');
     if (town) { square.prepare(); return; }
-    picture('convoy'); picture('driver');
+    provenceMusic.play('spitfires');
+    picture('convoy'); picture('driver'); picture('flugzeuge'); picture('cargo');
+    for (const item of cargo) item.hit=null;
+    crash=-10; crashSide=1; crashLane=787; force=0;
     distance=velocity=elapsed=idle=cue=0;
     lane=787; speechEnd=4; blast=beep=-10; blocked=false;
     startEngine();
   }
   function stop() {
-    for (const clip of [engine,horn,front,tracks,impact]) clip?.pause();
+    for (const clip of [engine,horn,front,tracks,impact,clank]) clip?.pause();
   }
   function startEngine() {
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
@@ -71,6 +93,8 @@ const roadTrip = (() => {
       tracks=effect('tracks','sound',convoyAudio);
       tracks.loop=front.loop=true;
       impact=effect('impact');
+      clank=effect('tin');
+      clank.preservesPitch=false;
       impact.preservesPitch=false;
     }
     if (audioContext?.state==='suspended') audioContext.resume();
@@ -89,6 +113,15 @@ const roadTrip = (() => {
     horn.currentTime=0;
     horn.play().catch(()=>{});
   }
+  function collide(side,y) {
+    crash=elapsed; crashSide=side; crashLane=y;
+    velocity*=.22;
+    if (clank && !document.hidden) {
+      clank.currentTime=0;
+      clank.playbackRate=.83+Math.random()*.22;
+      clank.play().catch(()=>{});
+    }
+  }
   function move(dt,dx,dy) {
     elapsed+=dt;
     if (pointer && !dx && !dy) {
@@ -100,25 +133,39 @@ const roadTrip = (() => {
     const inside=Math.abs(distance-wreck)<465;
     lane=clamp(lane+dy*170*dt,inside?842:705,882);
     const next=clamp(distance+velocity*dt,0,end);
-    blocked=lane<842 && Math.abs(next-wreck)<465;
+    const atTruck=lane<842 && Math.abs(next-wreck)<465;
+    if (atTruck && !blocked && elapsed-crash>.5) collide(Math.sign(velocity),785);
+    blocked=atTruck;
     if (blocked || (next===0 && velocity<0)) velocity=0;
     const before=distance;
     if (!blocked) distance=next;
+    for (const item of cargo) {
+      const gap=item.x-distance;
+      if (item.hit!==null || Math.abs(gap)>240 || Math.abs(item.y-lane)>52) continue;
+      const side=gap<0?-1:1;
+      item.hit={time:elapsed,side};
+      collide(side,item.y);
+    }
     idle=dx || dy ? 0 : idle+dt;
     if (engine) engine.playbackRate=0.73+Math.abs(velocity)/speed*0.52;
     if (cue+1<cues.length && distance>=cues[cue+1][0]) {
       cue++; speechEnd=elapsed+2.7;
     }
-    if ([3100,8020,13950,20500].some(x=>before<x && distance>=x)) {
+    const strike=strikes.find(([x])=>before<x && distance>=x);
+    if (strike) {
       blast=elapsed;
+      [,strikeX,force]=strike;
       if (impact && !document.hidden) {
         impact.currentTime=0;
-        impact.playbackRate=.76+Math.random()*.23;
+        impact.playbackRate=1.18-force*.28+Math.random()*.08;
         impact.play().catch(()=>{});
       }
     }
     if (before<=end-3000 && distance>end-3000) square.preload();
-    if (distance>=end) location.hash='stadt';
+    if (distance>=end) {
+      storm.finishDrive();
+      location.hash='kirchplatz';
+    }
   }
 
   // Mirror adjoining strips so that the road never jumps at a tile boundary.
@@ -157,58 +204,77 @@ const roadTrip = (() => {
     ctx.restore();
   }
   function sky() {
-    for(let i=0;i<3;i++) {
+    const planes=picture('flugzeuge');
+    const row=planes.naturalHeight/2;
+    for(let i=2;row && i>=0;i--) {
+      const far=i===2;
+      const width=[138,108,76][i], height=width*row/planes.naturalWidth;
+      const x=(elapsed*(far?104:188)+(far?1730:880-i*165))%2480-190;
+      const phase=x/340+elapsed*.23+i*.45;
       ctx.save();
-      ctx.translate((elapsed*122+650-i*112)%2100-120,136+i*30+34*Math.sin(elapsed/4+i));
-      ctx.rotate(-0.15);
-      const trail=ctx.createLinearGradient(-340,0,0,0);
+      ctx.translate(x,(far?106:158+i*39)+40*Math.sin(phase));
+      ctx.rotate(.17*Math.cos(phase));
+      ctx.globalAlpha=far ? .68 : .96;
+      const trail=ctx.createLinearGradient(-width*2.6,0,-width*.45,0);
       trail.addColorStop(0,'transparent');trail.addColorStop(1,'#fffae99c');
       ctx.fillStyle=trail;
-      ctx.fill(new Path2D('M-340 -4 L-22 -1 L-22 0 L-340 5Z'));
-      ctx.fillStyle='#414049';
-      ctx.fill(new Path2D('M-34 -12 L-29 -12 L-22 -3 L-2 -4 L-12 -20 L-5 -20 L10 -5 Q30 -4 32 0 L12 4 L-9 13 L-14 12 L-5 4 L-32 1Z'));
+      ctx.beginPath();ctx.moveTo(-width*2.6,-5);ctx.lineTo(-width*.43,0);
+      ctx.lineTo(-width*2.6,6);ctx.fill();
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(planes,0,(i%2)*row,planes.naturalWidth,row,-width/2,-height*.54,width,height);
       ctx.restore();
     }
-    const age=elapsed-blast;
-    const bx=1190-age*53;
-    if (age<5) {
-      plume(bx,483,80,age/3,'#493f40');
-      for (let i=0;i<15 && age<1.6;i++) {
-        const t=age/1.6;
-        ctx.globalAlpha=1-t;
-        oval(bx+Math.sin(i*4)*t*130,472-(70+i*11)*4*t*(1-t),16*(1-t)+2,19*(1-t)+2,i%2?'#ffac34':'#633b2e',0,false);
-      }
-      ctx.globalAlpha=1;
-    }
+    if (elapsed-blast<4.2) explosion(elapsed-blast);
     plume(996-distance*0.014,399,48,elapsed/5,'#635357');
   }
-  // Sink masonry into the plants, leaving the edge of the field visible in front.
-  function foundation(width,feet,radius) {
-    for (const x of feet) {
-      ctx.save();
-      ctx.translate(x,-3);
-      ctx.scale(radius,12);
-      const shade=ctx.createRadialGradient(0,0,0,0,0,1);
-      shade.addColorStop(0,'#241326e0');
-      shade.addColorStop(1,'#24132600');
-      ctx.fillStyle=shade;
-      ctx.fillRect(-1,-1,2,2);
-      ctx.restore();
+  function explosion(t) {
+    ctx.save();
+    ctx.translate(strikeX-t*41,430+force*65);
+    ctx.scale(force,force);
+    const spread=1-Math.exp(-7*t);
+    // Keep each puff's angle and speed stable throughout the blast.
+    for(let i=0;i<48;i++) {
+      const a=i*2.4+strikeX;
+      const x=Math.cos(a)*(42+i%9*13)*spread-t*t*9;
+      const y=-(65+Math.sin(a)*55+i%5*21)*spread-t*44;
+      const r=(24+i%7*6)*spread+t*14;
+      const cloud=ctx.createRadialGradient(x,y-r*.35,0,x,y,r);
+      cloud.addColorStop(0,i%3?'#64544c':'#97806b');
+      cloud.addColorStop(.64,'#362f30');
+      cloud.addColorStop(1,'#302c2900');
+      ctx.globalAlpha=.94*Math.max(0,1-t/4.2);
+      ctx.fillStyle=cloud;ctx.fillRect(x-r,y-r,2*r,2*r);
     }
-    ctx.beginPath();
-    ctx.moveTo(0,-340);
-    ctx.lineTo(width,-340);
-    for(let i=width;i>=0;i-=2) ctx.lineTo(i,-4+2*Math.sin(i*0.12)+3*Math.sin(i*2.7));
-    ctx.closePath();
-    ctx.clip();
+    if (t<1.4) {
+      ctx.globalCompositeOperation='lighter';
+      for(let i=0;i<24;i++) {
+        const heat=Math.max(0,1-t/(.48+i%6*.18));
+        if (!heat) continue;
+        const x=Math.sin(i*17)*114*spread;
+        const y=-15-(i%7*21+Math.cos(i)*20)*spread-t*49;
+        const r=(45+i%5*13)*heat;
+        const fire=ctx.createRadialGradient(x,y,0,x,y,r);
+        fire.addColorStop(0,'#ffec92');fire.addColorStop(.4,'#ff770d');
+        fire.addColorStop(1,'#ed270000');
+        ctx.globalAlpha=heat;
+        ctx.fillStyle=fire;ctx.fillRect(x-r,y-r,r*2,r*2);
+      }
+      ctx.globalCompositeOperation='source-over';
+      for(let i=0;i<62;i++) {
+        const vx=Math.sin(i*43)*310, vy=110+i*10;
+        const x=vx*t,y=t*(510*t-vy);
+        if (y>0) continue;
+        ctx.globalAlpha=1-t/1.4;
+        ctx.strokeStyle=i%3?'#422a21':'#ffc150';ctx.lineWidth=2+i%5;
+        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-vx*.036,y-(1020*t-vy)*.036);ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
-  function mill(sheet) {
-    const x=1360-distance*0.14;
-    if (x< -230) return;
-    const ground=530;
+  function mill(sheet,x) {
+    const ground=570;
     ctx.save();
     ctx.translate(x-105,ground);
-    foundation(210,[105],138);
     ctx.drawImage(sheet,74,483,355,537,0,-300,210,318);
     ctx.restore();
     ctx.save();
@@ -260,6 +326,9 @@ const roadTrip = (() => {
     const bump=Math.sin(distance/34)*power*2.7+Math.sin(elapsed*29)*0.85-hop*58;
     ctx.save();ctx.translate(480,lane);
     oval(0,0,710*size,21,'#46271366',0,false);
+    const jolt=Math.max(0,1-(elapsed-crash)/.38);
+    ctx.translate(-crashSide*15*jolt,-10*jolt);
+    ctx.rotate(crashSide*.055*jolt*Math.cos((elapsed-crash)*19));
     ctx.scale(size,size);
     ctx.translate(-768,-1012+bump);
     ctx.rotate(Math.sin(distance/43)*power*0.003);
@@ -313,22 +382,55 @@ const roadTrip = (() => {
       ctx.restore();
     }
   }
+  function bridge(sheet,x) {
+    // Continue the parapet down both banks using the bridge's own stone courses.
+    for (const side of [-1,1]) {
+      ctx.save();
+      ctx.translate(x+(side<0?51:887),418);
+      ctx.scale(side,1);
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(329,158);ctx.lineTo(0,158);ctx.clip();
+      for (let y=0;y<158;y+=16) {
+        const start=(y%32)?-58:0;
+        for(let u=start;u<330;u+=144)ctx.drawImage(sheet,548,704,166,17,u,y,145,17);
+      }
+      ctx.transform(1,.48,0,1,0,0);
+      ctx.drawImage(sheet,535,692,184,39,0,0,330,30);
+      ctx.restore();
+    }
+    ctx.drawImage(sheet,450,650,1086,265,x,383,940,229);
+  }
   function landscape(bg,sheet) {
     const progress=distance/end;
     const zoom=1+progress*0.47;
-    ctx.drawImage(bg,1672-1672/zoom,508-508/zoom,1672/zoom,508/zoom,0,0,1672,508);
+    ctx.drawImage(bg,1672-1672/zoom,508-508/zoom,1672/zoom,536/zoom,0,0,1672,536);
     sky();
-    strip(bg,508,670,distance*0.37);
-    mill(sheet);
-    strip(bg,670,941,distance);
-    const bridgeX=480+(18100-distance)*0.37;
-    if (bridgeX>-1260 && bridgeX<1680) {
+    const offset=Math.round(distance*.37);
+    // Blend only the horizon. Always repaint the entire field from the source.
+    ctx.save();
+    for(let i=0;i<8;i++){
+      ctx.globalAlpha=(i+.5)/8;
+      strip(bg,494+i*5,499+i*5,offset);
+    }
+    ctx.restore();
+    strip(bg,534,670,offset);
+    const bridgeX=480+Math.round(18100*.37)-offset, millX=3450-offset;
+    const nearBridge=bridgeX>-1200 && bridgeX<1935;
+    const nearMill=millX>-180 && millX<1852;
+    if (nearMill) mill(sheet,millX);
+    if (nearBridge) bridge(sheet,bridgeX);
+    // The nearest lavender row and stone wall hide the bases of both landmarks.
+    if (nearBridge || nearMill) {
       ctx.save();
-      ctx.translate(bridgeX,669);
-      foundation(1150,[65,385,748,1070],91);
-      ctx.drawImage(sheet,450,650,1086,265,0,-231,1150,262);
+      ctx.beginPath();
+      for(let x=0;x<=1672;x+=2) {
+        const u=x+offset;
+        ctx.lineTo(x,552+5*Math.sin(u*.045)+3*Math.sin(u*.3)+3*Math.sin(u*1.6));
+      }
+      ctx.lineTo(1672,670);ctx.lineTo(0,670);ctx.clip();
+      strip(bg,538,670,offset);
       ctx.restore();
     }
+    strip(bg,670,941,distance);
     for (const hole of potholes) {
       const x=480+hole-distance;
       if (x< -100 || x>1770) continue;
@@ -364,6 +466,39 @@ const roadTrip = (() => {
     }
   }
 
+  function drawCargo(inFront) {
+    for (const {x,y,sprite,hit} of cargo) {
+      const t=hit?(elapsed-hit.time)/.72:0;
+      const left=480+x-distance+(hit?hit.side*350*t:0);
+      if (t>=1 || left< -90 || left>1762 || (y>lane)!==inFront) continue;
+      ctx.save();ctx.translate(left,y);
+      ctx.globalAlpha=Math.min(1,4*(1-t));
+      const [sx,sy,sw,sh,width]=sprite;
+      const w=width*(1+(y-790)*.0009),h=w*sh/sw;
+      const lift=115*4*t*(1-t);
+      oval(9,0,w*.63,10,'#542d1866',0,false);
+      oval(1,0,w*.49,7,'#361c1299',0,false);
+      ctx.translate(0,2-h/2-lift);
+      if (hit) ctx.rotate(hit.side*t*5);
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(picture('cargo'),sx,sy,sw,sh,-w/2,-h/2,w,h);
+      ctx.restore();
+    }
+  }
+  function sparks() {
+    const t=(elapsed-crash)/.38;
+    if (t>=1) return;
+    ctx.save();ctx.translate(480+crashSide*215,crashLane-47);
+    ctx.globalAlpha=1-t;ctx.lineWidth=5;
+    for(let i=0;i<12;i++) {
+      ctx.rotate(Math.PI/6);
+      ctx.strokeStyle=i%2?'#ff9b35':'#fff4af';
+      const r=12+t*(65+i%3*25);
+      ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(r+23,0);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function overlay() {
     ctx.save();
     ctx.fillStyle='#192330d9';
@@ -392,7 +527,7 @@ const roadTrip = (() => {
 
   function draw(dt,dx,dy) {
     const bg=picture(rooms[room].art);
-    if (!bg.naturalWidth || !picture('convoy').naturalWidth || !picture('driver').naturalWidth) {
+    if (!bg.naturalWidth || !picture('convoy').naturalWidth || !picture('driver').naturalWidth || !picture('cargo').naturalWidth) {
       ctx.fillStyle='#192330';ctx.fillRect(0,0,1672,941);
       ctx.fillStyle='#fff3d4';ctx.font='bold 32px system-ui';ctx.textAlign='center';
       ctx.fillText('Provence …',836,480);
@@ -400,15 +535,23 @@ const roadTrip = (() => {
     }
     move(dt,dx,dy);
     ctx.save();
-    const shake=5*Math.max(0,1-(elapsed-blast)*1.8);
+    const age=elapsed-blast;
+    const shake=18*force*Math.max(0,1-age/.78)**2;
     if (shake) {
-      ctx.translate(-5+shake*Math.sin(elapsed*80),-5+shake*Math.cos(elapsed*107));
-      ctx.scale(1.012,1.012);
+      ctx.translate(shake*(Math.sin(age*83)-1.8),shake*(Math.cos(age*113)-1));
+      ctx.scale(1+shake/460,1+shake/460);
     }
     landscape(bg,picture('convoy'));
+    drawCargo(false);
     tractor(picture('driver'));
+    drawCargo(true);
+    sparks();
     drawVerge(bg);
     ctx.restore();
+    if (age<.16) {
+      ctx.fillStyle=`rgba(255,222,158,${force*.36*(1-age/.16)})`;
+      ctx.fillRect(0,0,1672,941);
+    }
     overlay();
   }
   return {prepare,stop,startEngine,honk,draw};

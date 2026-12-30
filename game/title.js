@@ -3,7 +3,6 @@ const scene = document.querySelector('#scene');
 const line = scene.querySelector('p');
 const start = document.querySelector('#start');
 const settings = document.querySelector('dialog[aria-labelledby=heading]');
-const hints = document.querySelector('#hints');
 let ready = false;
 
 // Audio clips use separate Web Audio buses for effects, speech and music.
@@ -51,7 +50,8 @@ const gameAudio = {
 
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
-  rise: -26, 'market-music': -5, prim: -7,
+  'provence-intro': -10.46, spitfires: -10.46, 'french-fog': -10.46, triumph: -10.46,
+  rise: -26, 'market-music': -5, prim: -17,
   'shop-bell': -11,
   // Keep the seated man's replies around -23 LUFS, just below the market voices.
   'sessel-1': -4, 'sessel-2': -3, 'sessel-3': -3, 'sessel-4': -2.5,
@@ -93,6 +93,39 @@ function effect(name, channel='sound', spatial=null) {
   return clip;
 }
 
+const provenceMusic=(()=>{
+  const tracks=new Map();
+  let active;
+  function sync(){
+    if(!active)return;
+    if(document.hidden){active.pause();return}
+    if(navigator.userActivation?.hasBeenActive===false)return;
+    if(audioContext?.state==='suspended')audioContext.resume();
+    if(active.paused&&!active.ended)active.play().catch(()=>{});
+  }
+  function play(name){
+    active?.pause();
+    active=null;
+    if(!name)return;
+    if(!tracks.has(name))tracks.set(name,effect(name,'music'));
+    active=tracks.get(name);
+    active.loop=name==='spitfires'||name==='french-fog';
+    active.currentTime=0;
+    sync();
+  }
+  function victory(){
+    const squareMusic=active;
+    play('triumph');
+    const cue=active;
+    cue.onended=cue.onerror=()=>{
+      if(active!==cue)return;
+      active=squareMusic;
+      sync();
+    };
+  }
+  return {play,sync,victory};
+})();
+
 let marketMusic, titleMusic, forestMusic;
 const forestLevel = {level:1};
 function softenForestMusic(talking) {
@@ -100,6 +133,7 @@ function softenForestMusic(talking) {
   forestLevel.move?.(forestLevel.level, 0);
 }
 function syncMusic() {
+  provenceMusic.sync();
   const title=!room && !document.hidden;
   const market=!document.hidden && canPunch() && navigator.userActivation?.hasBeenActive!==false;
   const forest=!document.hidden && room==='wald' && navigator.userActivation?.hasBeenActive!==false;
@@ -197,29 +231,21 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('hashchange', stopReaction);
 
-try {
-  hints.checked = localStorage.getItem('bkw.hints') !== 'off';
-} catch { /* Storage is optional. */ }
-function showHints() {
-  scene.classList.toggle('hints', hints.checked);
-}
-showHints();
-hints.onchange = () => {
-  showHints();
-  try {
-    localStorage.setItem('bkw.hints', hints.checked ? 'on' : 'off');
-  } catch { /* Keep the setting for this session. */ }
-};
 const settingsButton=document.querySelector('#settings');
 const resumeButton=document.querySelector('#resume');
 function roomName(id) {
   switch(id){
+    case 'stadt': return 'kirchplatz';
     case 'wursthausen': return 'markt';
     case 'ausbruch': return 'einbruch';
     case 'negativ': return 'eingang';
     default: return id;
   }
 }
+try {
+  if (localStorage.getItem('bkw.visited.stadt')==='1' && !localStorage.getItem('bkw.visited.kirchplatz'))
+    localStorage.setItem('bkw.visited.kirchplatz','1');
+} catch { /* Session only. */ }
 let lastRoom='';
 try { lastRoom=roomName(localStorage.getItem('bkw.lastRoom') || ''); } catch { /* Session only. */ }
 function rememberRoom(current) {

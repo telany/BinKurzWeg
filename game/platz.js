@@ -37,7 +37,7 @@ function front(){
   ambient.play().catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{
-  if(room!=='stadt')return;
+  if(room!=='kirchplatz')return;
   if(document.hidden)ambient?.pause();
   else if(mode==='play')front();
 });
@@ -100,11 +100,12 @@ function spawn(index,type,delay=0){
   return {index,type,x,y,w,side,born:t+delay,end:t+delay+3+Math.random()*2,down:null};
 }
 function reset(){
+  provenceMusic.play('french-fog');
   for(const p of pots)p.bits=null;
   t=points=flash=shield=0;
   hp=100; ammo=12; rescues=2; help=null; mode='ready';fx=[];
   enemies=[3,0,1,5,4,0,2,2].map((type,i)=>spawn(i,type,-.4));
-  hint.textContent='Erster Treffer startet die Runde.';
+  hint.textContent=storm.unlocked()?'Erster Treffer startet die Runde.':storm.goal+' Punkte für 2042 · Erster Treffer startet die Runde.';
 }
 
 function label(str,x,y,size,color='#fff5df'){
@@ -319,7 +320,7 @@ function draw(dt){
   for(const [x,y,w] of [[22,20,280],[1390,20,260],[left,839,389],[1335,839,315]]){
     c.beginPath();c.roundRect(x,y,w,76,13);c.fill();
   }
-  label(points+' PKT',162,73,43,'#ffda82');
+  label(storm.unlocked()?points+' PKT':points+' / '+storm.goal,162,70,37,'#ffda82');
   label('00:'+String(Math.max(0,Math.ceil(45-t))).padStart(2,'0'),1520,73,43);
   label('♥ '+hp,left+95,892,42,hp<=25?'#ff6464':'#ff91ad');
   label('✚ × '+rescues,left+285,891,36,'#a5eac3');
@@ -329,6 +330,7 @@ function draw(dt){
     c.fillStyle='#101414b8';c.fillRect(0,0,1672,941);
     label(mode==='lost'?'Game Over':'Kirchplatz gehalten!',836,443,62);
     label(points+' Punkte · Klick für eine neue Runde',836,525,39,'#ffda82');
+    if(storm.unlocked())label('Weiter über „2042“',836,594,31,'#78fff0');
   }
   c.restore();
 }
@@ -350,7 +352,10 @@ function fire(event){
   else if(target){
     target.down=t;
     const n=target.w<100?30:target.w<130?20:10;
-    points+=n;fx.push({x,y,text:'+'+n,at:t});
+    points+=n;
+    if(points>=storm.goal&&points-n<storm.goal)provenceMusic.victory();
+    if(points>=storm.goal&&!storm.unlocked())storm.finishSquare();
+    fx.push({x,y,text:'+'+n,at:t});
   }else fx.push({x,y,text:'·',at:t});
   if(!ammo)help={revive:false,start:t,duration:1.25};
 }

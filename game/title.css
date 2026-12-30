@@ -48,17 +48,6 @@ nav button:focus::before,nav:not(:focus-within) #start::before {
 .cat { left: 53%; top: 63%; width: 14%; height: 30% }
 .moth { left: 33%; top: 14%; width: 8%; height: 13% }
 .hold { right: 0; top: 16%; width: 11%; height: 22% }
-.hints #scene > button::after {
-  content: "";
-  display: block;
-  margin: auto;
-  width: 12px;
-  height: 12px;
-  border: 2px solid white;
-  border-radius: 50%;
-  background: #fd327b;
-  box-shadow: 0 0 0 5px #08172799;
-}
 .caption, dialog {
   background: #081822fa;
   color: inherit;

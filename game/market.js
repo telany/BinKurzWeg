@@ -68,12 +68,18 @@ async function openMarket() {
   inventory.leave();
   cancelAnimationFrame(frame);
   roadTrip.stop();
+  provenceMusic.play(null);
   square.stop();
   gardenScene.stop();
   motorsport.stop();
   keys.clear();
   pointer = null;
   const next = roomName(location.hash.slice(1));
+  if (location.hash==='#stadt') history.replaceState(history.state,'','#kirchplatz');
+  if (next==='hafen' && !storm.unlocked()) {
+    location.replace('#kirchplatz');
+    return;
+  }
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
   chapters.cancel();
@@ -126,6 +132,11 @@ window.addEventListener('keydown', e => {
     if (room==='wald' && e.code==='KeyE') { inventory.takeSpider(); return; }
   }
   if (e.code==='Escape') {
+    if (inventory.selected()) {
+      inventory.deselect();
+      canvas.focus({preventScroll:true});
+      return;
+    }
     location.hash = '';
     return;
   }
@@ -135,10 +146,11 @@ window.addEventListener('keydown', e => {
     else if (room==='wohnzimmer' && Math.hypot(player.x-130,player.y-602)<145) location.hash='gasse';
     else if (room==='kruste' && player.x<285) location.hash='markt';
   }
-  if ((room==='einbruch' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+  if ((room==='einbruch' || room==='eingang' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     if (!e.repeat) {
       if (room==='motorsport') motorsport.interact();
+      else if (room==='eingang') pickDandelion();
       else courtyardAction();
     }
     return;
@@ -160,7 +172,8 @@ function steer(e) {
 canvas.onpointerdown = e => {
   if (hollow.busy()) return;
   if (room==='obstgarten' && mower.started!==null) return;
-  if (room==='stadt') { square.fire(e); return; }
+  if (room==='hafen') { steer(e); storm.select(pointer.x,pointer.y); pointer=null; return; }
+  if (room==='kirchplatz') { square.fire(e); return; }
   if (room==='provence') roadTrip.startEngine();
   steer(e);
   if (room==='motorsport') {
@@ -228,7 +241,8 @@ function punch() {
   if (room==='obstgarten' && mower.started!==null) return;
   if (room==='motorsport') { motorsport.action(); return; }
   if (room==='provence') { roadTrip.honk(); return; }
-  if (room==='stadt') { location.hash='provence'; return; }
+  if (room==='hafen') { location.hash='kirchplatz'; return; }
+  if (room==='kirchplatz') { location.hash='provence'; return; }
   if (room === 'einbruch') { courtyardAction(); return; }
   if (room === 'eingang') { groundsAction(); return; }
   if (room === 'wald') { babyTalk(); return; }
@@ -895,8 +909,9 @@ function draw(now) {
     frame=requestAnimationFrame(draw);
     return;
   }
-  if (room==='provence' || room==='stadt') {
-    if (room==='stadt') square.draw(dt);
+  if (room==='provence' || room==='kirchplatz' || room==='hafen') {
+    if (room==='hafen') storm.draw(dt);
+    else if (room==='kirchplatz') square.draw(dt);
     else roadTrip.draw(dt,dx,dy);
     frame=requestAnimationFrame(draw);
     return;

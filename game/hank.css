@@ -3,29 +3,11 @@
   height:calc((100% - var(--bar)) * .41); padding:0;
   background:none; outline:none;
 }
-#hank span {
-  position:absolute; left:85%; top:3%; white-space:nowrap; padding:.4em .8em;
-  background:#fff5da; color:#201f24; border-radius:1em 1em 1em .1em;
-  font:700 clamp(13px,1.5cqw,20px) Georgia,serif;
-  box-shadow:0 2px 6px #0009; opacity:0;
-}
-#hank.marked span, #hank:is(:hover,:focus-visible) span { opacity:1 }
-#hank:is(:hover,:focus-visible) span { background:#ffc89b }
 #hollow {
   position:absolute; left:28%; width:19%; top:calc((100% - var(--bar)) * .16);
   height:calc((100% - var(--bar)) * .49); background:none; outline:none;
 }
-#hollow span {
-  position:absolute; left:50%; bottom:0; transform:translateX(-50%);
-  font:700 clamp(12px,1.35cqw,19px) Georgia,serif; color:#201f24;
-  background:#fff5da; box-shadow:0 2px 6px #0009; border-radius:1em;
-  padding:.42em .76em; opacity:0;
-}
-#hollow:is(:hover,:focus-visible) span, #hollow.marked span { opacity:1 }
-#hollow:is(:hover,:focus-visible) span { background:#ffc89b }
-@container (max-width:680px) {
-  #hollow span { left:10%; bottom:10%; font-size:11px }
-}
+#hank:focus-visible, #hollow:focus-visible { outline:2px dashed #fff9; border-radius:50% }
 #market.searching :is(#hollow,#hank,#take-spider), #market:has(#conversation[open]) :is(#hollow,#take-spider) { visibility:hidden }
 #market:has(#conversation[open]) :is(#hank,#forest-chat) { visibility:hidden }
 #conversation {

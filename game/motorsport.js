@@ -1,14 +1,14 @@
-// Box 23, a short arcade race and the next morning's sports page.
+// Box 23, qualifying, race weekend and the next morning's sports page.
 const motorsport = (() => {
   const link=document.querySelector('#pit-link');
   const button=document.querySelector('#punch');
   const help=document.querySelector('.controls span');
-  const finish=1680, pink='#ee126e', ink='#10152a';
+  const pink='#ee126e', ink='#10152a';
   const jobs=[
     [135,803,'Schlagschrauber','Tanya','Lany, wo sind die Radmuttern?'],
     [864,705,'Reifen sichern','Lany','Ach, die gehören dazu?'],
     [685,528,'Platz tauschen','Lany','Na gut. Aber die Hupe bleibt auf meiner Seite!'],
-    [998,586,'Rennen starten'],
+    [998,586,'Reifen wählen'],
   ];
   const radio=[
     [65,'Links! Also … mein Links.'],
@@ -19,9 +19,8 @@ const motorsport = (() => {
   ];
   let phase, step, time, message, position, speed, distance, cars, bumps, brakes, elapsed;
   let collision, motor, rivalSprites, brakeButton;
-  let returnRoom='stadt';
   let tanya;
-  const pitArt=['garage','pit-tanya','pit-walk','charlie','ready'];
+  const pitArt=['gt23-garage','pit-tanya','pit-walk','charlie','gt23-ready'];
   link.onclick=()=>{
     if (room==='motorsport' && phase!=='pit') {
       stop();
@@ -29,7 +28,7 @@ const motorsport = (() => {
       prepare();
       return;
     }
-    location.hash=room==='stadt'?'motorsport':returnRoom;
+    location.hash='lieferhof';
   };
   function controls(label,hint) {
     button.hidden=phase==='pit' && step<3;
@@ -37,13 +36,12 @@ const motorsport = (() => {
     help.textContent=hint;
     canvas.setAttribute('aria-label',rooms.motorsport.name+'. '+hint+'. Leertaste: '+label);
   }
-  function prepare(from) {
-    if (room==='motorsport' && from!==undefined) returnRoom=from==='lieferhof'?'lieferhof':'stadt';
-    link.hidden=room!=='stadt' && room!=='motorsport';
-    link.querySelector('strong').textContent=room==='stadt'?'Box 23':returnRoom==='lieferhof'?'Lieferhof':'Kirchplatz';
+  function prepare() {
+    link.hidden=room!=='motorsport';
     if (room!=='motorsport') return;
+    link.querySelector('strong').textContent='Lieferhof';
     pitArt.forEach(name=>picture(name));
-    picture('gt23');picture('racer');picture('circuit');picture('press');
+    picture('pit-radio');picture('podium');picture('gt23');picture('racer');picture('circuit');picture('press');
     phase='pit';step=0;time=0;message=null;
     tanya={x:340,y:880,face:1,path:null,stride:0,kneel:0};
     controls('Tipp','Zum Laufen klicken · Aufgabe anklicken oder E');
@@ -81,33 +79,76 @@ const motorsport = (() => {
   function say(name,text,duration=3.4) {
     message={name,text,until:time+duration};
   }
-  function startRace() {
-    if (!['circuit','racer','gt23'].every(n=>picture(n).naturalWidth)) {
+  const lap=championship.length;
+  let qualifying,grid,qualTime,tyre,wear,wet,yellow,slip,draft,passAt,brakeAt;
+  let hazards,laps,serviceTime,nuts,misses,passes,spills,lapStart,finish,lastAttempt;
+  function setup(){
+    stop();
+    phase='setup';time=0;message=null;tyre=0;
+    link.querySelector('strong').textContent='Box 23';
+    controls('Qualifying','Reifen anklicken · E startet die Zeitrunde');
+  }
+  function startRace(solo) {
+    if (!['circuit','racer','gt23','pit-radio','podium'].every(n=>picture(n).naturalWidth)) {
       say('Lany','Moment, die Strecke wird noch aufgebaut …');
       return;
     }
+    qualifying=solo;
+    finish=lap*(solo?1:3);
     phase='count';time=0;message=null;
-    link.querySelector('strong').textContent='Box 23';
-    position=speed=distance=bumps=brakes=elapsed=0;
-    collision=brakeButton=-10;
-    cars=[0,-.58,.48,.04,-.61,.62,0].map((lane,i)=>({
-      lane,at:65+i*119,paint:i,hit:false,
-    }));
+    position=solo?0:grid%2?-.43:.43;
+    speed=distance=bumps=brakes=elapsed=wear=slip=passes=spills=lapStart=0;
+    wet=yellow=draft=false;
+    collision=brakeButton=passAt=brakeAt=-10;
+    hazards=solo?[]:championship.obstacles();
+    cars=solo?[]:championship.field(grid);
+    laps=[];nuts=misses=serviceTime=0;
+    controls('Bremsen','A/D oder ziehen · W Gas · S bremsen');
+    engine();
+  }
+  function tighten(){
+    if(time-lastAttempt<.3)return;
+    lastAttempt=time;
+    const hit=Math.abs(Math.sin(time*4))<.42;
+    if(!hit)misses++;
+    else {nuts++;sfx('tin',1.25+nuts*.12)}
+    if(nuts===4)leaveService();
+  }
+  function leaveService(){
+    serviceTime=time+misses*.5+(4-nuts)*1.5;
+    // Apply missed-wheel penalties in small steps, just like running race time.
+    for(let i=0;i<Math.round((serviceTime-time)*50);i++)championship.advance(cars,.02,false,false);
+    elapsed+=serviceTime-time;
+    phase='count';time=0;speed=wear=slip=position=0;
+    collision=passAt=brakeAt=brakeButton=-10;
+    message=null;wet=yellow=draft=false;tyre=0;
     controls('Bremsen','A/D oder ziehen · W Gas · S bremsen');
     engine();
   }
   function action() {
     if (phase==='pit') {
-      if (step===3) startRace();
+      if (step===3) setup();
       else say('Box 23',['Hol den Schlagschrauber links unten.','Jetzt die Radmuttern am Vorderrad festziehen.','Sag Lany, wer hier fährt.'][step]);
-    } else if (phase==='race') brakeButton=time+.45;
-    else if (phase==='paper') startRace();
+    } else if (phase==='setup') startRace(true);
+    else if (phase==='grid') startRace(false);
+    else if (phase==='service') tighten();
+    else if (phase==='race') brakeButton=time+.45;
+    else if (phase==='podium') {
+      phase='paper';
+      controls('Revanche','Zeitung anklicken für Box 23');
+    } else if (phase==='paper') setup();
   }
   function interact() {
     if (phase==='pit') click(jobs[step][0],jobs[step][1]);
     else action();
   }
   function click(x,y) {
+    if(phase==='setup'||phase==='grid'){
+      if(y>=440 && y<=599 && x>=352 && x<=1320)tyre=x<836?0:1;
+      else if(y>630)action();
+      return false;
+    }
+    if(phase==='service'||phase==='podium'){action();return false}
     if (phase==='race') return true;
     if (phase==='paper') { prepare();return false; }
     if (phase!=='pit') return false;
@@ -117,7 +158,7 @@ const motorsport = (() => {
       return false;
     }
     if (step===3 && x>420 && x<1520 && y>309 && y<850) {
-      startRace();
+      setup();
       return false;
     }
     if (step===3) return false;
@@ -156,7 +197,7 @@ const motorsport = (() => {
         say(job[3],job[4]);
         t.kneel=time+.68;
         if (step===2) sfx('tin',1.6);
-        if (step===3) controls('Start','Wagen anklicken oder Leertaste');
+        if (step===3) controls('Reifenwahl','Wagen anklicken oder Leertaste');
         return false;
       }
     }
@@ -249,7 +290,7 @@ const motorsport = (() => {
     text(line,510,y+53,30,'white','left',812);
   }
   function garage(seated=false) {
-    ctx.drawImage(picture(seated?'ready':'garage'),0,0,1672,941);
+    ctx.drawImage(picture(seated?'gt23-ready':'gt23-garage'),0,0,1672,941);
     // Both views share the same angled fascia. Keep its lettering editable.
     ctx.save();
     ctx.fillStyle='#dc1065';
@@ -263,25 +304,23 @@ const motorsport = (() => {
   }
   function drawPit(dt,dx,dy) {
     const moving=step<3 && walk(dt,dx,dy);
-    const seated=step===3 && picture('ready').naturalWidth;
+    const seated=step===3 && picture('gt23-ready').naturalWidth;
     garage(seated);
     // The cockpit illustration still contains the original stationary bird.
-    if (seated) ctx.drawImage(picture('garage'),1480,332,192,218,1480,332,192,218);
+    if (seated) ctx.drawImage(picture('gt23-garage'),1480,332,192,218,1480,332,192,218);
     drawCharlie();
     if (!seated) watchDriver();
     for (const [i,[x,y]] of jobs.entries()) {
       if (seated && i<3) continue;
-      if (i>step && (i===3 || !hints.checked)) continue;
+      if (i>step && i===3) continue;
       const active=i===step;
       if (active) oval(x,y,38+5*Math.sin(time*5),38+5*Math.sin(time*5),'#ff158059',0,false);
       oval(x,y,26,26,'#fff',0,false);
       oval(x,y,22,22,i<step?'#087860':active?pink:ink,0,false);
       text(i<step?'✓':'+',x,y+11,34,'white','center');
     }
-    if (hints.checked) {
-      oval(1565,552,24,24,ink,0,false);
-      text('+',1565,563,34,'white','center');
-    }
+    oval(1565,552,24,24,ink,0,false);
+    text('+',1565,563,34,'white','center');
     if (!seated) drawDriver(moving);
     const panel=seated ? 519 : tanya.x>836 ? 38 : 1000;
     box(panel,846,634,72,'#0b1026eb');
@@ -298,29 +337,61 @@ const motorsport = (() => {
     }
     if (phase!=='race') return;
     elapsed+=dt;
+    const prev=distance, before=place();
     const braking=dy>0 || time<brakeButton;
-    if (braking) brakes+=dt;
-    const cap=Math.abs(position)>.89 ? 28 : dy<0 ? 69 : 55;
-    speed=clamp(speed+dt*(braking?-48:speed>cap?-25:18),0,69);
-    const previous=distance;
-    distance+=dt*speed;
+    if (braking) {brakes+=dt;if(speed>47)brakeAt=time}
+    const curve=championship.bend(distance);
+    wet=!qualifying && distance>lap+85 && distance<lap*2;
+    yellow=wet && distance>lap+555 && distance<lap+800;
+    const grip=(wet?(tyre? .96:.67):(tyre? .91:1))*(1-wear*.3);
+    draft=!yellow && cars.some(c=>!c.delay && c.at-distance>5 && c.at-distance<36 && Math.abs(c.lane-position)<.24);
+    const off=Math.abs(position)>.88;
+    const cap=off?22:yellow?28:(dy<0?69:53)+(draft?9:0)-(tyre?3:0)-wear*6;
+    speed=clamp(speed+dt*(braking?-46*grip:speed>cap?-31:18+(draft?8:0)),0,78);
     const steer=pointer ? clamp((pointer.x-836-position*740)/180,-1,1) : dx;
-    position=clamp(position+dt*(steer*1.52-speed*.006*Math.sin(distance/94)),-1.03,1.03);
-    for (const car of cars) {
-      car.at+=dt*25;
-      if (!car.hit && Math.abs(car.at-distance)<4 && Math.abs(car.lane-position)<.35) {
-        car.hit=true;bumps++;collision=time;speed*=.48;
-        position=clamp(position+(position>car.lane ? .28 : -.28),-1,1);
-        sfx('tin',.82);
-        say('Lany','Das war doch schon vorher so!',1.8);
+    const excess=Math.max(0,Math.abs(curve)*speed*speed/(1900*grip)-1);
+    slip+=dt*(curve*excess*3.8-slip*3.6);
+    position=clamp(position+dt*(steer*1.65*grip-curve*speed*speed/3700-slip),-1.01,1.01);
+    wear=Math.min(1,wear+dt*(speed/6500+excess*.027+(off? .04:0)));
+    if(excess>.55 && !off)speed=Math.max(0,speed-dt*18*excess);
+    if(off)slip*=.85;
+    distance+=dt*speed;
+    championship.advance(cars,dt,wet,yellow);
+    for(const car of cars){
+      if(car.delay>0 || car.at>=finish)continue;
+      if(elapsed-car.contact>1.3 && Math.abs(car.at-distance)<4 && Math.abs(car.lane-position)<.34){
+        car.contact=elapsed;bumps++;collision=time;speed*=.66;
+        wear=Math.min(1,wear+.13);
+        position=clamp(position+(position>car.lane? .31:-.31),-1,1);
+        sfx('tin',.82);say('Lany','Das war doch schon vorher so!',1.55);
       }
     }
-    for (const [at,line] of radio) if (previous<at && distance>=at) say('Lany',line);
-    if (motor) motor.frequency.setTargetAtTime(54+speed*1.6+(speed%14)*4,motor.context.currentTime,.065);
-    if (distance>=finish) {
-      phase='finish';time=0;message=null;stop();
-      sfx('pigeon');
+    if(place()<before){passes+=before-place();passAt=time}
+    for(const h of hazards){
+      if(prev>=h.at || distance<h.at)continue;
+      if(h.type==='Charlie'){sfx('pigeon');say('Lany','Er geht zu Fuß. Und liegt trotzdem vorne!',2);continue}
+      if(Math.abs(position-h.lane)>.34)continue;
+      spills++;collision=time;
+      if(h.type==='Öl'){slip=position>0?2.9:-2.9;speed*=.8}
+      else {wear=Math.min(1,wear+.24);speed*=.64;sfx('tin')}
+      say('Lany',h.type==='Öl'?'Das war die Rutschbahn!':'Wir brauchen die Reifen noch!',1.6);
     }
+    for (const [at,line] of radio) if (prev<at && distance>=at && time-collision>1) say('Lany',line,2);
+    if (motor) motor.frequency.setTargetAtTime(54+speed*1.6+(speed%14)*4,motor.context.currentTime,.065);
+    if(distance<(laps.length+1)*lap)return;
+    laps.push(elapsed-lapStart);lapStart=elapsed;
+    if(distance>=finish){
+      stop();time=0;message=null;
+      if(qualifying){
+        qualTime=elapsed;grid=championship.grid(qualTime);phase='grid';
+        controls('Rennstart','Drei Runden · Regen in Runde 2 · E zum Start');
+      }else{
+        phase='finish';collision=brakeAt=passAt=-10;sfx('pigeon');
+      }
+    }else if(laps.length===2){
+      stop();phase='service';time=lastAttempt=0;message=null;
+      controls('Festziehen','Im grünen Feld klicken oder E drücken');
+    }else say('Lany','Regen im Anflug. Die Scheibenwischer sind Deko.',2.6);
   }
   function sprite(tint,index) {
     const layer=document.createElement('canvas');
@@ -341,9 +412,9 @@ const motorsport = (() => {
     ctx.drawImage(rivalSprites[paint],x-w/2,y-w*.68,w,w*.68);
   }
   function track() {
-    rivalSprites ??= [230,70,160,300,120,190,40,0].map(sprite);
-    const bend=Math.sin(distance/94);
-    const shift=bend*265;
+    rivalSprites ??= [230,70,160,300,120,190,40,260,90,0].map(sprite);
+    const bend=championship.bend(distance+46);
+    const shift=bend*455;
     ctx.drawImage(picture('circuit'),0,58,1672,650,-58+bend*55,0,1788,365);
     const horizon=350;
     function center(p) { return 836+shift*(1-p)**2; }
@@ -382,41 +453,151 @@ const motorsport = (() => {
         ctx.fillRect(x,y-175*p,side*92*p,49*p);
       }
     }
-    const remaining=finish-distance;
+    const remaining=phase==='finish'?0:lap-distance%lap;
     if (remaining<230) {
       const p=12/(12+Math.max(-2,remaining));
       for(let j=0;j<3;j++) for(let i=0;i<22;i++) {
         band(p+j*.039,p+(j+1)*.039,-748+i*68,-680+i*68,(i+j)%2?'#111':'white');
       }
     }
-    for(const car of cars.slice().reverse()) {
+    for(const h of hazards){
+      const z=h.at-distance;
+      if(z<0 || z>180)continue;
+      const p=24/(24+z),y=horizon+500*p;
+      const x=center(p)+(h.type==='Charlie'?clamp(z/42-1,-1,1):h.lane)*740*p;
+      if(h.type==='Charlie'){
+        const frame=Math.floor(time*6)%3;
+        ctx.drawImage(picture('charlie'),frame*724,0,724,724,x-138*p,y-260*p,270*p,270*p);
+      }else if(h.type==='Öl'){
+        oval(x,y,175*p,49*p,'#161126',0,false);
+        oval(x-19*p,y,110*p,19*p,'#724c95',-.1,false);
+        oval(x,y,93*p,16*p,'#243248',-.1,false);
+      }else{
+        for(let i=-1;i<=1;i++){
+          oval(x+90*i*p,y-20*p,45*p,39*p,ink,0,false);
+          oval(x+90*i*p,y-20*p,22*p,22*p,'#9297a3',0,false);
+        }
+      }
+    }
+    if(yellow){
+      const p=.38,x=center(p),y=horizon+500*p;
+      carAt(x,y,296*p,0);
+      box(x-32,y-80,64,10,Math.floor(time*6)%2?'#ffbf00':'white',3);
+      text('SC',x,y-34,22,'white','center');
+    }
+    for(const car of cars.slice().sort((a,b)=>b.at-a.at)){
+      if(car.delay>0 || car.at>=finish)continue;
       const z=car.at-distance;
       if (z< -2 || z>220) continue;
       const p=12/(12+z);
       carAt(center(p)+car.lane*740*p,horizon+500*p,296*p,car.paint);
     }
     const shake=phase==='race' && time-collision<.32 ? Math.sin(time*94)*12 : 0;
-    carAt(836+position*740+shake,850+Math.sin(distance)*1.4,308,7);
+    ctx.save();ctx.translate(836+position*740+shake,850+Math.sin(distance)*1.4);
+    ctx.rotate(clamp(slip*.13,-.27,.27));carAt(0,0,308,9);ctx.restore();
   }
-  function place() { return 2+cars.filter(c=>c.at>distance).length; }
+  function place() {
+    return championship.rank(cars.filter(c=>c.at>=finish || c.at>distance).length);
+  }
+  function seconds(n){return n.toFixed(2).replace('.',',')+' s'}
+  function radioFace(frame,x,y,size){
+    const art=picture('pit-radio'), w=art.naturalWidth/2,h=art.naturalHeight/2;
+    ctx.drawImage(art,frame%2*w,Math.floor(frame/2)*h,w,h,x,y+3*Math.sin(time*5),size,size);
+  }
   function raceHud() {
-    box(32,26,352,92,'#0c1026ea');
-    text('P'+place(),58,88,49,'#ff79b4');
-    text(Math.round(speed*3.6)+' km/h',353,86,33,'white','right');
-    box(1238,26,402,92,'#0c1026ea');
-    text('ZIEL',1264,68,24,'#ff79b4');
-    text(Math.ceil(Math.max(0,finish-distance))+' m',1612,68,29,'white','right');
-    box(1265,85,347,10,'#66627b',4);
-    if (distance>0) box(1265,85,347*Math.min(1,distance/finish),10,pink,4);
-    if (phase==='count' || phase==='finish') {
-      box(544,174,584,115,'#101327ec');
-      text(phase==='count'?'START IN '+Math.ceil(3-time):'ZIEL  ·  P'+place(),836,254,64,'white','center');
-    } else dialogue(143);
+    if(wet){
+      ctx.fillStyle='#15335d38';ctx.fillRect(0,0,1672,941);
+      ctx.strokeStyle='#c2eaff8c';ctx.lineWidth=2;ctx.beginPath();
+      for(let i=0;i<145;i++){
+        const x=(i*317+time*320)%1710,y=(i*113+time*1220)%970;
+        ctx.moveTo(x,y);ctx.lineTo(x-9,y-29);
+      }
+      ctx.stroke();
+    }
+    const turn=championship.advice(distance), remaining=phase==='finish'?0:lap-distance%lap;
+    const alert=hazards.find(h=>h.at>distance && h.at-distance<155);
+    const target=turn?Math.round(turn[3]*(wet&&!tyre?2.95:3.6)):0;
+    const fast=turn && speed*3.6>target+8;
+    box(30,26,408,135,'#080e20ec');
+    text(qualifying?'QUALI':'P'+place(),52,85,42,'#ff79b4');
+    text(Math.round(speed*3.6)+' km/h',414,84,38,'white','right');
+    text(tyre?'INTER':'SLICK',54,132,22);
+    box(146,116,260,14,'#52596c',6);
+    box(146,116,260*(1-wear),14,wear>.7?'#ff785f':'#52e4bc',6);
+    box(1238,26,404,134,'#080e20ec');
+    text(qualifying?'ZEITRUNDE':'RUNDE '+Math.min(3,laps.length+1)+' / 3',1260,73,28,'#ff8cbe');
+    text(seconds(elapsed),1618,73,27,'white','right');
+    text(wet?'REGEN':'TROCKEN',1260,130,23,wet?'#86cdff':'white');
+    text(Math.ceil(remaining)+' m',1618,130,26,'white','right');
+    box(465,26,742,74,'#080e20ec');
+    const info=phase==='finish'?'CHARLIE  ·  P1 IM TIEFFLUG':
+      yellow?'GELB   ·   SAFETY CAR   ·   100 km/h':
+      alert?alert.type.toUpperCase()+'   '+(alert.type==='Charlie'?'AUF DER STRECKE':alert.lane<-.2?'LINKS':alert.lane>.2?'RECHTS':'MITTE')+'   ·   '+Math.ceil(alert.at-distance)+' m':
+      turn?(turn[2]>0?'RECHTS  ↗':'LINKS  ↖')+'    '+target+' km/h'+(fast?'    BREMSEN':''):
+      draft?'WINDSCHATTEN   +32 km/h':!qualifying&&laps.length===1&&remaining<190?'BOXENSTOPP   ·   '+Math.ceil(remaining)+' m':'VOLLGAS   ·   W';
+    text(info,836,76,34,yellow||alert?'#ffcf45':fast?'#ff748a':'white','center',695);
+    box(465,108,742,9,'#17192a',4);
+    box(465,108,742*(1-remaining/lap),9,pink,4);
+    for(const car of cars){
+      const progress=car.at/lap-Math.floor(distance/lap);
+      if(progress>=0 && progress<=1)oval(465+742*progress,112,6,6,'#aabadd',0,false);
+    }
+    oval(465+742*(1-remaining/lap),112,9,9,'white',0,false);
+    if(draft && turn)text('WINDSCHATTEN',836,157,24,'#92ffec','center');
+    if(phase==='count'||phase==='finish'){
+      box(465,166,742,114,'#101327ec');
+      const title=phase==='finish'?'ZIEL  ·  P'+place():qualifying?'QUALIFYING':laps.length?'FINALE':'RENNSTART';
+      text(title+(phase==='count'?'   ·   '+Math.ceil(3-time):''),836,241,51,'white','center');
+    }else dialogue(177);
+    const face=phase==='finish'?2:time-collision<1.4?1:time-brakeAt<.85?2:time-passAt<1.3?3:0;
+    box(32,173,165,159,'#080e20b8',22);
+    radioFace(face,32,165,165);
+  }
+  function weekend(dt){
+    if(phase==='podium'){
+      ctx.drawImage(picture('podium'),0,0,1672,941);
+      const x=1365;
+      text('TELANY MOTORSPORT',x,175,29,'#ff94bf','center');
+      text('P'+place(),x,318,132,'white','center');
+      text(place()===2?'Sieg auf vier Rädern!':place()===3?'Bronze für Box 23!':'Charlie war schon da.',x,380,35,'white','center');
+      laps.forEach((v,i)=>text('Runde '+(i+1)+'     '+seconds(v),x,465+i*50,30,'white','center'));
+      text('Gesamt   '+seconds(elapsed),x,650,38,'#ff94bf','center');
+      text('Boxenstopp   '+seconds(serviceTime),x,701,26,'white','center');
+      text('Zur Zeitung   →',x,834,34,'white','center');
+      return;
+    }
+    garage(true);
+    ctx.fillStyle='#060b1980';ctx.fillRect(0,0,1672,941);
+    box(260,138,1152,656,'#080e20f5',26);
+    text('TELANY MOTORSPORT     /     BOX 23',836,216,25,'#ff85b4','center');
+    if(phase==='service'){
+      elapsed+=dt;championship.advance(cars,dt,false,false);
+      text('Reifenwechsel',836,319,66,'white','center');
+      text('Vier Treffer im grünen Bereich. Jeder Fehler kostet 0,5 s.',836,395,31,'white','center');
+      box(400,464,872,28,'#464d65');
+      box(836-436*.42,464,872*.42,28,'#36d9a1');
+      box(829+436*Math.sin(time*4),443,14,70,'white',5);
+      for(let i=0;i<4;i++)oval(686+i*100,590,29,29,i<nuts?'#36d9a1':'#4a5067',0,false);
+      text('Fehler '+misses+'    ·    Noch '+Math.max(0,Math.ceil(10-time))+' s',836,710,34,'white','center');
+      if(time>=10)leaveService();
+      return;
+    }
+    const setupMode=phase==='setup';
+    text(setupMode?'Reifenwahl':'Startplatz P'+championship.rank(grid-1)+' / 11',836,316,68,'white','center');
+    text(setupMode?'Eine Zeitrunde, dann drei Rennrunden. Regen in Runde zwei.':'Qualifying   '+seconds(qualTime)+'     ·     Charlie auf P1     ·     Stopp nach Runde 2',836,391,31,'white','center');
+    ['Slicks','Intermediates'].forEach((label,i)=>{
+      const x=352+i*500;
+      box(x,440,468,159,tyre===i?'#bd1458':'#273149');
+      text((tyre===i?'✓  ':'')+label,x+234,506,40,'white','center');
+      text(i?'Mehr Grip im Regen':'Schneller im Trockenen',x+234,556,26,'white','center');
+    });
+    text(setupMode?'Qualifying starten   →':'Rennen starten   →',836,710,38,'#ff96c1','center');
+    dialogue(822);
   }
   const stories={
     pileup:[
       ['Lackaustausch auf der Ideallinie!', 'Die anderen sind jetzt auch ein bisschen pink.'],
-      ['Sieben Gegner, ein Gruppenfoto', 'Ich hab doch gesagt, alle mal zusammenrücken.'],
+      ['Neun Gegner, ein Gruppenfoto', 'Ich hab doch gesagt, alle mal zusammenrücken.'],
       ['Tanya fährt auf Tuchfühlung', 'Ich kann jetzt drei Kennzeichen auswendig.'],
       ['Box 23 sucht dringend einen Spachtel', 'Der Kotflügel war vorher schon so. Fast.'],
     ],
@@ -428,7 +609,7 @@ const motorsport = (() => {
     ],
     silver:[
       ['Tanya schlägt alle außer einer Taube!', 'Nächstes Mal nehmen wir die Abkürzung durch die Luft.'],
-      ['Sieben überholt. Eine flog vorbei.', 'Der hat nicht mal einen Führerschein!'],
+      ['Kein Auto vor ihr. Nur eine Taube.', 'Der hat nicht mal einen Führerschein!'],
       ['Gold geht an den einzigen Zweibeiner mit Flügeln', 'Ich leg Protest ein. Der hat die Kurve geschnitten.'],
       ['Tanya gewinnt die Bodenwertung', 'Ich hab schon zwei Flügel für den Dachgepäckträger.'],
     ],
@@ -494,10 +675,11 @@ const motorsport = (() => {
     field:['Tanya fuhr die Nummer 23 ins', 'Ziel. Lany fand kurz darauf den', 'Streckenplan. Er steckte unter', 'der Karte vom Pizzaservice.'],
   };
   function printIssue() {
-    const category=bumps>=2 ? 'pileup' : brakes>1 ? 'braking' : place()===2 ? 'silver' :
+    const category=bumps>=2 ? 'pileup' : place()===2 ? 'silver' : brakes>4 ? 'braking' :
       bumps===1 ? 'contact' : 'field';
     [headline,quote]=drawFrom(stories[category]);
-    report=issue%2===0 ? reports[category] : drawFrom(extraReports);
+    report=spills ? ['Start von Platz '+championship.rank(grid-1)+'. Die Crew zählte',spills+(spills===1?' Kontakt':' Kontakte')+' mit Öl oder Trümmern.', 'Der Reifenwechsel dauerte '+seconds(serviceTime)+'.','Charlie brauchte keine Reifen.'] :
+      issue%2===0 ? reports[category] : drawFrom(extraReports);
     caption=drawFrom(captions);
     classifieds=ads.map(drawFrom);
     issue++;
@@ -546,14 +728,14 @@ const motorsport = (() => {
     rule(44,215,1584);
     rule(1224,231,2,438);
     text(headline,43,304,76,black,'left',1155,condensed);
-    ctx.drawImage(picture('ready').naturalWidth?picture('ready'):picture('pit'),435,307,965,468,45,327,607,294);
+    ctx.drawImage(picture('gt23-ready'),435,307,965,468,45,327,607,294);
     text('Nr. 23   /   Tanya und Lany vor dem Start in Box 23.',45,653,23,black,'left',608,'Georgia');
     stamp('RENNBERICHT',681,327,201,red);
     text('P'+place()+'   ·   '+elapsed.toFixed(2).replace('.',',')+' Sekunden',1197,357,30,blue,'right',300);
     for(let i=0;i<report.length;i++) text(report[i],681,407+i*34,29,black,'left',512,'Georgia');
     rule(681,530,515);
     text('Lany: „'+quote+'“',681,575,30,red,'left',515,'Georgia');
-    text('Überholt: '+(cars.length+2-place())+' / '+cars.length+'     Kontakte: '+bumps,681,643,28,black,'left',515);
+    text('Überholmanöver: '+passes+'     Kontakte: '+bumps,681,643,28,black,'left',515);
     stamp('TAUBENSPORT',1247,232,381,blue);
     ctx.drawImage(picture('pit'),1427,315,245,418,1248,286,186,318);
     text('P1',1532,405,109,red,'center',155,condensed);
@@ -584,13 +766,18 @@ const motorsport = (() => {
     ctx.save();
     if (phase==='pit') drawPit(dt,dx,dy);
     else if (phase==='paper') paper();
+    else if (['setup','grid','service','podium'].includes(phase)) {
+      if(dx && (phase==='setup'||phase==='grid'))tyre=dx<0?0:1;
+      weekend(dt);
+    }
     else {
       update(dt,dx,dy);
-      track();raceHud();
+      if(phase==='grid'||phase==='service')weekend(0);
+      else {track();raceHud()}
       if (phase==='finish' && time>1.5) {
         printIssue();
-        phase='paper';
-        controls('Revanche','Zeitung anklicken für Box 23');
+        phase='podium';
+        controls('Zeitung','Siegerehrung · Weiter mit Klick oder E');
       }
     }
     ctx.restore();
