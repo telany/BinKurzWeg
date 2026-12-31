@@ -243,6 +243,7 @@ const settingsButton=document.querySelector('#settings');
 const resumeButton=document.querySelector('#resume');
 function roomName(id) {
   switch(id){
+    case 'motorsport': return 'box';
     case 'stadt': return 'kirchplatz';
     case 'wursthausen': return 'markt';
     case 'waschhof':

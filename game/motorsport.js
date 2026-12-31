@@ -22,7 +22,7 @@ const motorsport = (() => {
   let tanya;
   const pitArt=['gt23-garage','pit-tanya','pit-walk','charlie','gt23-ready'];
   link.onclick=()=>{
-    if (room==='motorsport' && phase!=='pit') {
+    if (room==='box' && phase!=='pit') {
       stop();
       pointer=null;
       prepare();
@@ -34,16 +34,16 @@ const motorsport = (() => {
     button.hidden=phase==='pit' && step<3;
     button.textContent=label;
     help.textContent=hint;
-    canvas.setAttribute('aria-label',rooms.motorsport.name+'. '+hint+'. Leertaste: '+label);
+    canvas.setAttribute('aria-label',rooms.box.name+'. '+hint+'. Leertaste: '+label);
   }
   function prepare() {
-    link.hidden=room!=='motorsport';
-    if (room!=='motorsport') return;
+    link.hidden=room!=='box';
+    if (room!=='box') return;
     link.querySelector('strong').textContent='Lieferhof';
     pitArt.forEach(name=>picture(name));
     picture('pit-radio');picture('podium');picture('gt23');picture('racer');picture('circuit');picture('press');
     phase='pit';step=0;time=0;message=null;
-    tanya={x:340,y:880,face:1,path:null,stride:0,kneel:0};
+    tanya={x:440,y:834,face:1,path:null,stride:0,kneel:0};
     controls('Tipp','Zum Laufen klicken · Aufgabe anklicken oder E');
   }
   function stop() {
@@ -51,7 +51,7 @@ const motorsport = (() => {
     motor=null;
   }
   document.addEventListener('visibilitychange',()=>{
-    if (room!=='motorsport') return;
+    if (room!=='box') return;
     if (document.hidden) stop();
     else if (!motor && (phase==='race' || phase==='count')) engine();
   });
@@ -208,6 +208,19 @@ const motorsport = (() => {
     if (phase==='pit') click(jobs[step][0],jobs[step][1]);
     else action();
   }
+  const yardExit={x:267,y:194,w:151,h:42};
+  function drawYardExit() {
+    const {x,y,w,h}=yardExit;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.transform(1,0,-.12,1,0,0);
+    box(-2,-2,w+4,h+4,'#fff5ed',7);
+    box(0,0,w,h,ink,6);
+    box(0,0,41,h,pink,6);
+    text('←',21,30,29,'white','center');
+    text('Lieferhof',95,29,21,'white','center');
+    ctx.restore();
+  }
   function click(x,y) {
     if(phase==='setup'||phase==='grid'){
       if(y>=440 && y<=599 && x>=352 && x<=1320)tyre=x<836?0:1;
@@ -218,6 +231,11 @@ const motorsport = (() => {
     if (phase==='race') return true;
     if (phase==='paper') { prepare();return false; }
     if (phase!=='pit') return false;
+    const exit=yardExit;
+    if (x>=exit.x-6 && x<=exit.x+exit.w && y>=exit.y && y<=exit.y+exit.h) {
+      location.hash='lieferhof';
+      return false;
+    }
     if (beltAvailable() && x>146 && x<237 && y>358 && ctx.isPointInPath(beltMask(),x,y)) {
       if (step===3) takeBelt();
       else tanya.path={x:258,y:774,pickup:true};
@@ -394,12 +412,13 @@ const motorsport = (() => {
     }
     oval(1565,552,24,24,ink,0,false);
     text('+',1565,563,34,'white','center');
+    drawYardExit();
     if (!seated) drawDriver(moving);
     const panel=seated ? 519 : tanya.x>836 ? 38 : 1000;
     box(panel,846,634,72,'#0b1026eb');
     text(step===3?'BEREIT':step+' / 3',panel+33,893,29,'#ff82b8');
     text(jobs[step][2],panel+187,893,32);
-    dialogue(seated?191:45);
+    dialogue(seated?254:45);
   }
 
   // Distances in metres, lateral coordinates in fractions of the road half-width.

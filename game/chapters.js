@@ -1,14 +1,14 @@
 const chapters=(()=>{
   // Old visits alone do not prove the prerequisite interactions happened.
-  const gates={wald:'wald.bank',motorsport:'motorsport.bread',provence:'provence.belt'};
+  const gates={wald:'wald.bank',box:'motorsport.bread',provence:'provence.belt'};
   const chapterKey=id=>'bkw.chapter.'+(gates[id]??id);
   const list=[
     {title:'Thank God you’re here',tag:'Ein Schlag genügt. Fast.',art:'kapitel-0.webp',
-      scenes:['markt','rathaus','kruste','lieferhof','gasse','wohnzimmer','obstgarten']},
+      scenes:['markt','rathaus','kruste','wurst','lieferhof','gasse','wohnzimmer','obstgarten']},
     {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'coo'},
     {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2-telany.webp',scenes:['einbruch','eingang','empfang',...anstalt.ids],sound:'rustle'},
     {title:'Battlefield V',tag:'Provence · Unternehmen Ackergold',art:'kapitel-3.webp',scenes:['provence','kirchplatz','hafen'],sound:'horn'},
-    {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['motorsport'],sound:'engine'},
+    {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['box'],sound:'engine'},
     {title:'Seastians Traum',tag:'Ein Licht in der Baumhöhle',art:'intro-seastian.webp',scenes:['traum']},
     {title:'ReCore',tag:'Sand im Getriebe',art:'intro-far-eden.webp',scenes:['recore']}
   ];
@@ -50,7 +50,7 @@ const chapters=(()=>{
     einbruch:['Anstalt',505,75,'100% 0%'],
     recore:['Far Eden',640,215,'100% 0%'],
     provence:['Provence',208,362,'0% 100%'],
-    motorsport:['Box 23',512,362,'50% 100%']
+    box:['Box',512,362,'50% 100%']
   };
   const worldNames=Object.fromEntries(Object.entries(islands).map(([id,[name]])=>[id,name]));
   const paths=[
@@ -59,7 +59,7 @@ const chapters=(()=>{
     ['markt','wald','Obstgarten',345,85,'Hör den beiden Omas auf der Bank im Obstgarten zu.','Q364 45'],
     ['markt','einbruch','Gasse',413,112,'Folge der Gasse nach rechts bis zum Waschhof.','Q389 67'],
     ['markt','provence','Traktor',285,309,'Der rote Traktor im Obstgarten braucht einen Keilriemen aus Box 23.','Q300 327'],
-    ['markt','motorsport','Lieferhof',444,309,'Gib Charlie, der P1-Taube auf dem Markt, ein Körnerbrot aus der Bäckerei.','Q420 327']
+    ['markt','box','Lieferhof',444,309,'Gib Charlie, der P1-Taube auf dem Markt, ein Körnerbrot aus der Bäckerei.','Q420 327']
   ];
   const visited=new Set();
   for(const id of list.flatMap(c=>c.scenes)){
@@ -69,8 +69,8 @@ const chapters=(()=>{
   const tractorRoute=id=>find(id)?.scenes[0]==='provence';
   const tractorOpen=()=>known.has('provence');
   if(tractorRoute(lastRoom)&&!tractorOpen())lastRoom='obstgarten';
-  const pitOpen=()=>known.has('motorsport');
-  if(lastRoom==='motorsport'&&!pitOpen())lastRoom='lieferhof';
+  const pitOpen=()=>known.has('box');
+  if(lastRoom==='box'&&!pitOpen())lastRoom='lieferhof';
   if(lastRoom==='wald'&&!forestOpen())lastRoom='obstgarten';
   function visit(id){
     const c=find(id);
@@ -220,7 +220,7 @@ const chapters=(()=>{
   function show(id){
     const c=find(id);
     const art=cover(c);
-    const seedCount=['motorsport','recore'].includes(entry(c))?0:6;
+    const seedCount=['box','recore'].includes(entry(c))?0:6;
     for(let i=0;i<seedCount;i++){
       const seed=makeSeed();
       seed.style.cssText='left:'+(4+i*5)+'%;bottom:'+(6+i%3*6)+'%;animation-delay:'+i*95+'ms';
@@ -260,10 +260,10 @@ const chapters=(()=>{
   function needsIntro(from,to){
     if(from==='traum'&&to==='wald')return false;
     if(to==='hafen')return false;
-    if(from==='motorsport' && to==='lieferhof')return false;
+    if(from==='box' && to==='lieferhof')return false;
     return find(from)!==find(to);
   }
   return {cancel,show,visit,needsIntro,dreamOpen:()=>known.has('traum'),openDream:()=>unlock(find('traum')),ednaRoom:id=>find(id)===find('einbruch'),forestOpen,openForest:()=>unlock(find('wald')),
     tractorRoute,tractorOpen,startTractor:()=>unlock(find('provence')),
-    pitOpen,openPit:()=>unlock(find('motorsport'))};
+    pitOpen,openPit:()=>unlock(find('box'))};
 })();

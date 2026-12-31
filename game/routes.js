@@ -6,9 +6,10 @@ const rooms = {
   },
   markt: {
     name: 'Markt', start: [736,792,1],
-    entries: { rathaus:[849,470,-1], lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1], kruste:[384,470,1] },
+    entries: { wurst:[1390,655,-1], rathaus:[849,470,-1], lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1], kruste:[384,470,1] },
     exits: [
       {x:849,y:350,arrow:'↑',to:'rathaus',reached:(x,y)=>x>810 && x<888 && y<439 && inventory.has('townKey')},
+      {x:1436,y:348,arrow:'↑',to:'wurst',reached:(x,y)=>x>1378 && x<1459 && y<606},
       {x:375,y:367,arrow:'↑',to:'kruste',reached:(x,y)=>x>355 && x<399 && y<439},
       {x:1120,y:268,arrow:'↑',to:'lieferhof',reached:(x,y)=>x>1055 && x<1180 && y<415},
       {x:1620,y:719,arrow:'→',to:'gasse',reached:(x,y)=>x>1610 && y>=685 && y<780},
@@ -19,15 +20,19 @@ const rooms = {
     name:'Rathaus', art:'rathaus', start:[286,740,1], entries:{},
     exits:[{x:190,y:505,arrow:'←',to:'markt',reached:(x,y)=>x<246 && y<699}],
   },
+  wurst: {
+    name:'Wurst & Durst', art:'wurst', start:[249,827,1], entries:{},
+    exits:[{x:87,y:567,arrow:'←',to:'markt',reached:x=>x<66}],
+  },
   kruste: {
     name:'Zur Kruste', art:'kruste', start:[225,808,1], entries:{},
     exits:[{x:95,y:590,arrow:'←',to:'markt',reached:x=>x<66}],
   },
   lieferhof: {
-    name:'Lieferhof', art:'hof', start:[830,815,-1], entries:{motorsport:[1370,690,-1]},
+    name:'Lieferhof', art:'hof', start:[830,815,-1], entries:{box:[1370,690,-1]},
     exits:[
       {x:830,y:898,arrow:'↓',to:'markt',reached:(x,y)=>y>897},
-      {x:1330,y:526,arrow:'↑',to:'motorsport',label:'Box 23 · Telany Motorsport',
+      {x:1330,y:526,arrow:'↑',to:'box',label:'Box',
         reached:(x,y)=>x>1230 && x<1430 && y<550},
     ],
   },
@@ -77,8 +82,8 @@ const rooms = {
   kirchplatz: {
     name:'In der Provence – Kirchplatz', art:'platz', start:[480,787,1], entries:{}, exits:[],
   },
-  motorsport: {
-    name:'Telany Motorsport – Wer später bremst, fährt länger schnell', art:'pit', start:[0,0,1], entries:{}, exits:[],
+  box: {
+    name:'Box', art:'pit', start:[0,0,1], entries:{}, exits:[],
   },
   traum: {
     name:'Seastians Traum', art:'dream', start:[550,738,1], entries:{},
@@ -102,7 +107,7 @@ function picture(name) {
 const forestChat = document.querySelector('#forest-chat');
 let chatTimeout, babyClip, babyTime = -Infinity;
 function canPunch() {
-  return ['markt','rathaus','kruste','gasse','wohnzimmer','lieferhof','obstgarten'].includes(room);
+  return ['markt','rathaus','kruste','wurst','gasse','wohnzimmer','lieferhof','obstgarten'].includes(room);
 }
 
 function prepareRoom(from) {
@@ -168,9 +173,9 @@ function prepareRoom(from) {
   roadTrip.prepare();
   storm.prepare();
   motorsport.prepare();
-  if (room==='kruste' || room==='markt' || room==='rathaus') {
+  if (room==='kruste' || room==='wurst' || room==='markt' || room==='rathaus') {
     help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Tür');
-    if (from && (room==='kruste' || from==='kruste')) ringDoorBell();
+    if (from && [room,from].some(id=>id==='kruste'||id==='wurst')) ringDoorBell();
   }
   canvas.animate([{opacity:0},{opacity:1}],{duration:280});
 }
@@ -182,6 +187,7 @@ function accessible(x,y) {
   if(room==='wohnzimmer')return livingRoom.accessible(x,y);
   if(room==='lieferhof')return y>=(x>470&&x<1195?625:525);
   if (room==='rathaus') return y>=(x<280?660:696);
+  if (room==='wurst') return y>=769;
   if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
   if (room==='eingang') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
   if (anstalt.has(room)) return y>=790;
@@ -217,7 +223,7 @@ function drawForeground() {
 }
 
 function exitAvailable(exit) {
-  if (exit.to==='motorsport') return chapters.pitOpen();
+  if (exit.to==='box') return chapters.pitOpen();
   return exit.to!=='wald' || chapters.forestOpen();
 }
 
@@ -294,6 +300,12 @@ function interactAt(x,y) {
   if (room==='rathaus' && x<256 && y>155 && y<652) {
     return approach(190,725,()=>{location.hash='markt'});
   }
+  if (room==='markt' && x>1379 && x<1490 && y>320 && y<383) {
+    return approach(1390,628,()=>{location.hash='wurst';});
+  }
+  if (room==='wurst' && x<217 && y>174 && y<758) {
+    return approach(115,812,()=>{location.hash='markt';});
+  }
   if (room==='markt' && x>346 && x<405 && y>302 && y<430) {
     return approach(375,466,()=>{location.hash='kruste';});
   }
@@ -302,7 +314,7 @@ function interactAt(x,y) {
   }
   if (room==='lieferhof' && x>1230 && x<1430 && y>230 && y<550) {
     return approach(1330,575,()=>{
-      if (chapters.pitOpen()) location.hash='motorsport';
+      if (chapters.pitOpen()) location.hash='box';
       else speech={text:'Charlie will Körnerbrot. Schau mal bei „Zur Kruste“!',x:1315,y:181,until:performance.now()+3200};
     });
   }
@@ -1730,6 +1742,62 @@ function drawWaitingSalesman(now) {
   ctx.restore();
 }
 
+const deliEyes=[
+  new Path2D('M689 283 C691 304 736 312 751 286Z'),
+  new Path2D('M806 280 C820 298 855 293 861 269Z'),
+];
+
+function drawDeliFaces(now,bg) {
+  const blink=(period,offset)=>clamp((155-Math.abs(now%period-offset))/105,0,1);
+  const reaction=now-deliTargets[1].hit;
+  const closed=reaction<235 ? 1 : Math.max(blink(4170,1310),blink(8340,1680));
+  const gaze=Math.tanh((player.x-760)/320);
+  ctx.save();
+  ctx.strokeStyle='#190f14';
+  for (const [i,eye] of deliEyes.entries()) {
+    ctx.save();
+    ctx.clip(eye);
+    ctx.fillStyle='#fffcf6';ctx.fill(eye);
+    const x=i?833:721, y=i?280:286;
+    oval(x+gaze*(i?16:21),y+3-(i?3*gaze:0),4,5,'#19141a',0,false);
+    ctx.fillStyle='#ffc49c';
+    if (closed) ctx.fillRect(x-40,y-19,80,44*closed);
+    ctx.restore();
+    ctx.lineWidth=3.4;
+    ctx.stroke(eye);
+  }
+  // Pin the whiskers at the nose and curl just their ends.
+  const twitch=reaction<650 ? Math.sin(reaction/47)*(1-reaction/650)*7 :
+    1.8*Math.sin(now/490)+4*Math.sin(now/74)*Math.max(0,Math.sin(now/810))**8;
+  for (const [left,top] of [[662,306],[824,288]]) {
+    for(let i=0;i<72;i++) {
+      const weight=Math.sin(i*Math.PI/72)**2;
+      const shift=weight*twitch;
+      if (Math.abs(shift)<.02) continue;
+      const x=left+i, mid=top+22-shift;
+      ctx.drawImage(bg,x,top,1,mid-top,x,top,1,22);
+      ctx.drawImage(bg,x,mid,1,top+48-mid,x,top+22,1,26);
+    }
+  }
+  const potHit=now-deliTargets[2].hit;
+  for (const [x,y,amount] of [[1153,407,blink(3100,730)],[1165,410,blink(3100,730)],
+                              [1216,408,blink(3920,1930)],[1227,412,blink(3920,1930)]]) {
+    const lid=potHit<180 ? 1 : amount;
+    if (!lid) continue;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(.54);
+    ctx.beginPath();ctx.ellipse(0,0,8.2,9.3,0,0,2*Math.PI);ctx.clip();
+    ctx.fillStyle='#ff9846';
+    ctx.fillRect(-9,-10,18,22*lid);
+    ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-8,-9+9*lid);
+    ctx.quadraticCurveTo(0,-8+13*lid,8,-9+9*lid);ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawRoom(now,walking) {
   if (room==='recore') return eden.draw(now,walking);
   if (anstalt.has(room)) return anstalt.draw(now,walking);
@@ -1786,12 +1854,22 @@ function drawRoom(now,walking) {
       drawBakeryLife(now,bg);
       drawBakeryGoods(now);
     }
+    if (room==='wurst') {
+      drawDeliFaces(now,bg);
+      ctx.save();
+      for (let i=0;i<7;i++) {
+        const t=(now/1700+i/7)%1;
+        oval(1181+Math.sin(7*t+i)*19,416-t*128,9+t*16,12+t*19,
+          'rgba(255,251,222,'+(.34*Math.sin(t*Math.PI))+')',0,false);
+      }
+      ctx.restore();
+    }
     if (room==='wohnzimmer') livingRoom.background(now);
     oval(x,y,46,9,'#55253b44',0,false);
     drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
     if (room==='gasse') streetCrew.draw(now,true);
     if (room==='wohnzimmer') livingRoom.foreground(now);
-    if (room==='gasse' || room==='kruste' || room==='rathaus' || room==='wohnzimmer') drawHitFeedback(now);
+    if (room==='gasse' || room==='kruste' || room==='rathaus' || room==='wurst' || room==='wohnzimmer') drawHitFeedback(now);
   }
   drawExits();
 }

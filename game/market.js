@@ -85,7 +85,7 @@ async function openMarket() {
     location.replace('#obstgarten');
     return;
   }
-  if (next==='motorsport' && !chapters.pitOpen()) {
+  if (next==='box' && !chapters.pitOpen()) {
     location.replace('#lieferhof');
     return;
   }
@@ -98,6 +98,7 @@ async function openMarket() {
     return;
   }
   if (next==='einbruch' && location.hash!=='#waschhof') history.replaceState(history.state,'','#waschhof');
+  if (location.hash==='#motorsport') history.replaceState(history.state,'','#box');
   if (location.hash==='#stadt') history.replaceState(history.state,'','#kirchplatz');
   if (next==='empfang' && room!=='treppenhaus' && !anstalt.tour && !brokenPane()) {
     location.replace('#eingang');
@@ -166,6 +167,11 @@ window.addEventListener('keydown', e => {
       feedCharlie();
       return;
     }
+    // Keep the dandelion beside the postbox reachable to the right of the entrance.
+    if (e.code==='KeyE' && room==='markt' && player.x>=1355 && player.x<1420 && player.y<700) {
+      location.hash='wurst';
+      return;
+    }
     if (e.code==='KeyI') { inventory.open(); return; }
     if (e.code==='KeyE' && anstalt.has(room)) { anstalt.use(); return; }
     if (e.code==='KeyE' && room!=='einbruch' && room!=='eingang' && room!=='wald' && pickDandelion()) return;
@@ -184,15 +190,16 @@ window.addEventListener('keydown', e => {
   if (e.code==='KeyE' && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) {
     if (room==='markt' && Math.hypot(player.x-849,player.y-438)<105) enterTownHall();
     else if (room==='rathaus' && Math.hypot(player.x-190,player.y-670)<150) location.hash='markt';
+    else if (room==='wurst' && player.x<300) location.hash='markt';
     else if (room==='markt' && Math.hypot(player.x-375,player.y-438)<105) location.hash='kruste';
     else if (room==='gasse' && Math.hypot(player.x-468,player.y-525)<115) location.hash='wohnzimmer';
     else if (room==='wohnzimmer' && Math.hypot(player.x-130,player.y-602)<145) location.hash='gasse';
     else if (room==='kruste' && player.x<285) location.hash='markt';
   }
-  if ((room==='einbruch' || room==='eingang' || room==='motorsport') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+  if ((room==='einbruch' || room==='eingang' || room==='box') && e.code==='KeyE' && !e.altKey && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     if (!e.repeat) {
-      if (room==='motorsport') motorsport.interact();
+      if (room==='box') motorsport.interact();
       else if (room==='eingang') {
         if (inventory.selected()==='brick') groundsAction();
         else if (brokenPane()) enterWindow();
@@ -224,13 +231,21 @@ canvas.onpointerdown = e => {
   if (room==='kirchplatz') { square.fire(e); return; }
   if (room==='provence') roadTrip.startEngine();
   steer(e);
-  if (room==='motorsport') {
+  if (room==='box') {
     if (motorsport.click(pointer.x,pointer.y)) canvas.setPointerCapture(e.pointerId);
     else pointer=null;
     return;
   }
   const target=pointer;
   pointer=null;
+  if (room==='wurst') {
+    const item=deliTargets.find(o=>Math.abs(o.x-target.x)<o.width && target.y>o.top && target.y<o.bottom);
+    if (item) {
+      const face=player.x>item.x?-1:1;
+      pointer={x:item.x-face*65,y:805,face,onArrival:punch};
+      return;
+    }
+  }
   if (room==='kruste') {
     const {x,y}=target;
     if (x>236 && x<401 && y>352 && y<503) {
@@ -307,11 +322,11 @@ canvas.onpointerdown = e => {
 };
 canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
 canvas.onpointercancel = () => { pointer = null; };
-canvas.onpointerup = () => { if (room==='provence' || room==='motorsport') pointer=null; };
+canvas.onpointerup = () => { if (room==='provence' || room==='box') pointer=null; };
 canvas.ondblclick = e => {
   if (room==='provence') { roadTrip.honk(); return; }
   if (e.button!==0 || !canPunch()) return;
-  if (pointer?.onArrival && ['markt','wohnzimmer','gasse','obstgarten','rathaus','kruste'].includes(room)) return;
+  if (pointer?.onArrival && ['markt','wohnzimmer','gasse','obstgarten','rathaus','kruste','wurst'].includes(room)) return;
   const box=canvas.getBoundingClientRect();
   const dx=(e.clientX-box.left)*canvas.width/box.width-player.x;
   if (Math.abs(dx)>10 && performance.now()>=player.stunnedUntil) player.face=Math.sign(dx);
@@ -328,6 +343,12 @@ function flourSack(x,top,left,right) {
 }
 const flourSacks=[flourSack(1363,634,1305,1404),flourSack(1480,587,1404,1570)];
 let breadTakenAt=-Infinity;
+const deliTargets=[
+  {x:370,width:92,top:395,bottom:532,y:378,sound:'tin',lines:['Darf’s ein Schlag mehr sein?', 'Die Waage lügt. Aus Höflichkeit.']},
+  {x:759,width:198,top:230,bottom:498,y:219,sound:'baker',lines:['Ich sagte AUFSCHNITT!', 'Bei mir hat alles zwei Enden. Außer die Schicht.']},
+  {x:1185,width:110,top:382,bottom:581,y:345,sound:'tin',lines:['Tür zu! Wir baden!', 'Erst die Blasen, jetzt noch Wellengang!']},
+  {x:1488,width:166,top:150,bottom:570,y:142,sound:'water',lines:['Mit oder ohne Wumms?', 'Einmal still. Bitte.']},
+];
 const bakeryTargets = [
   {x:306,y:345,sound:'burst',lines:['Schoko trifft Banane!', 'Jetzt gibt’s Streusel.']},
   {x:418,y:533,sound:'burst',lines:['Das war meine gute Füllung!', 'Ist nur Marmelade. Hoffentlich.']},
@@ -344,7 +365,7 @@ function punch() {
   if (hollow.busy()) return;
   const now = performance.now();
   if (room==='obstgarten' && gardenScene.busy()) return;
-  if (room==='motorsport') { motorsport.action(); return; }
+  if (room==='box') { motorsport.action(); return; }
   if (room==='provence') { roadTrip.honk(); return; }
   if (room==='hafen') { location.hash='kirchplatz'; return; }
   if (room==='kirchplatz') { location.hash='provence'; return; }
@@ -372,9 +393,9 @@ function punch() {
     }
     return;
   }
-  if (room==='kruste') {
+  if (room==='kruste' || room==='wurst') {
     const fist = player.x + player.face*65;
-    const target = bakeryTargets.reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
+    const target = (room==='wurst'?deliTargets:bakeryTargets).reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
     if (Math.abs(fist-target.x)>108 || player.y>839 || fist<220 || fist>1610) return;
     if (target===flourSacks[1] && target.hit!==-Infinity) {
       location.hash='recore';
@@ -1072,7 +1093,7 @@ function draw(now) {
   const down = (a,b) => Number(keys.has(a)||keys.has(b));
   let dx = down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
   let dy = down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
-  if (room==='motorsport') {
+  if (room==='box') {
     motorsport.draw(dt,dx,dy);
     frame=requestAnimationFrame(draw);
     return;

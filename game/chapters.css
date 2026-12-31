@@ -115,19 +115,19 @@
   #interlude .provence img {transform-origin:64% 34%;animation:gridZoom 2.2s ease-out reverse both}
   #interlude .provence>div {animation:gridTitle .46s .1s ease-out both}
 }
-.cover.motorsport>div {
+.cover.box>div {
   padding:0 4% 5% 55%;align-items:end;text-align:right;color:white;
   background:linear-gradient(100deg,transparent 50%,#080b1670 74%,#060814ab);
 }
-.cover.motorsport small {color:#ff92bf;font-weight:900}
-.cover.motorsport strong {
+.cover.box small {color:#ff92bf;font-weight:900}
+.cover.box strong {
   max-width:100%;margin:1.2cqw 0 1.8cqw;letter-spacing:-.055em;
   font:italic 1000 5.35cqw/.96 system-ui,sans-serif;text-transform:uppercase;
 }
-.cover.motorsport em {font:italic 700 1.83cqw system-ui,sans-serif}
+.cover.box em {font:italic 700 1.83cqw system-ui,sans-serif}
 @media(prefers-reduced-motion:no-preference){
-  #interlude .motorsport img {transform-origin:43% 22%;animation:gridZoom 2.4s ease-out both}
-  #interlude .motorsport>div {animation:gridTitle .48s .12s ease-out both}
+  #interlude .box img {transform-origin:43% 22%;animation:gridZoom 2.4s ease-out both}
+  #interlude .box>div {animation:gridTitle .48s .12s ease-out both}
 }
 @keyframes gridZoom {from{transform:scale(1.075)}to{transform:scale(1)}}
 @keyframes gridTitle {from{opacity:0;transform:translateX(4%)}to{opacity:1;transform:none}}
