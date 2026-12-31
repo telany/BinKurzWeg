@@ -1,5 +1,9 @@
 // Coordinates are in the 1672 × 941 scene. Spawns sit outside the return trigger.
 const rooms = {
+  recore: {
+    name:'Far Eden', art:'recore.webp', start:[550,789,1], entries:{},
+    exits:[{x:60,y:790,arrow:'←',to:'kruste',reached:(x,y)=>x<95 && y>735}],
+  },
   markt: {
     name: 'Markt', start: [736,792,1],
     entries: { rathaus:[849,470,-1], lieferhof:[1120,451,-1], gasse:[1480,724,-1], obstgarten:[395,496,1], kruste:[384,470,1] },
@@ -44,13 +48,17 @@ const rooms = {
     exits:[{x:54,y:810,arrow:'←',to:'gasse',reached:x=>x<60}],
   },
   empfang: {
-    name:'Empfang', art:'empfang', start:[325,817,1], entries:{},
-    exits:[{x:64,y:821,arrow:'←',to:'eingang',reached:x=>x<60}],
+    name:'Empfang', art:'empfang.webp', start:[259,827,1], entries:{treppenhaus:[1530,829,-1]},
+    exits:[
+      {x:64,y:821,arrow:'←',to:'eingang',label:'Fenster',reached:x=>x<60},
+      {x:1610,y:821,arrow:'→',to:'treppenhaus',label:'Flur',reached:x=>x>1615},
+    ],
   },
   eingang: {
-    name:'Eingang', art:'grounds', start:[556,851,1], entries:{},
+    name:'Eingang', art:'grounds', start:[556,851,1], entries:{gartenweg:[1480,847,-1]},
     exits:[
       {x:54,y:810,arrow:'←',to:'einbruch',reached:x=>x<60},
+      {x:1610,y:838,arrow:'→',to:'gartenweg',label:'Gartenweg',reached:x=>x>1615},
     ],
   },
   obstgarten: {
@@ -86,7 +94,7 @@ const pictures = new Map();
 function picture(name) {
   if (!pictures.has(name)) {
     const image = new Image();
-    image.src = gameAsset('game/' + name + '.png');
+    image.src = gameAsset('game/' + (name.endsWith('.webp') ? name : name + '.png'));
     pictures.set(name,image);
   }
   return pictures.get(name);
@@ -98,29 +106,42 @@ function canPunch() {
 }
 
 function prepareRoom(from) {
+  if (room==='recore') eden.enter();
   babyClip?.pause();
   const forest = room === 'wald';
+  // Leave the previous full-size illustration to the browser's image cache.
+  if (anstalt.has(from) && room!==from) pictures.delete(rooms[from].art);
   if (rooms[room].art) picture(rooms[room].art);
   if (forest || room==='traum') picture('tanya');
   if (room==='gasse') for (const bin of laneBins) bin.hit=-Infinity;
-  const escapeRoom=room==='einbruch' || room==='eingang' || room==='empfang';
+  if(from==='gummizelle'&&room!==from)pictures.delete(cellVisit.art);
+  if(anstalt.has(room))roomDoors.prepare(room);
+  if(room==='gummizelle')cellVisit.enter();
+  if(room==='zimmer1')roommates.enter();
+  const escapeRoom=chapters.ednaRoom(room);
   landingStart=room==='empfang' && from==='eingang' ? null : -Infinity;
-  if (escapeRoom) picture('duo');
+  if (escapeRoom) picture('tanya-telany');
   if (room==='einbruch' && from!=='eingang') {
     washStarted=null;
     keyVisible=false;
     hasKey=inventory.has('key');
   }
   if (room==='eingang') {
+    getClip('datsch');
+    kickSoundPending=false;
     kickStart=-Infinity;
     brickFlight=null;
     keyVisible=false;
     hasKey=true;
     groundsTopic='';
-    if (from==='empfang' && brokenPane()) player.x=brokenPane().x;
+    if (from==='empfang') {
+      if (leftByFrontDoor) Object.assign(player,{x:836,y:681});
+      else if (brokenPane()) player.x=brokenPane().x;
+    }
   }
+  leftByFrontDoor=false;
   market.setAttribute('aria-label',rooms[room].name);
-  const action = room==='traum' ? 'Licht berühren' : escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
+  const action = room==='recore' ? 'Mack rufen' : room==='traum' ? 'Licht berühren' : escapeRoom ? 'Untersuchen' : forest ? 'Glubschi' : 'Schlagen';
   const actionButton=document.querySelector('#punch');
   actionButton.hidden=canPunch();
   actionButton.textContent = action + ' · Leertaste';
@@ -131,7 +152,10 @@ function prepareRoom(from) {
   help.innerHTML='<kbd>WASD</kbd> / Pfeile · Zum Laufen ziehen' +
     (canPunch() ? ' · Doppelklick oder <kbd>Leertaste</kbd> zum Schlagen' : room==='einbruch' ? ' · <kbd>E</kbd> zum Untersuchen' : '');
   if (room==='eingang' && brokenPane()) showWindowHint();
-  if (room==='empfang') help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> am Fenster zurück');
+  if (room==='empfang') help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an Fenster oder Haustür · Rechts zum Flur');
+  if (room==='gummizelle') help.insertAdjacentHTML('beforeend',' · Edna oder Harvey anklicken · Weiter mit Klick oder <kbd>E</kbd> · Zum Abbrechen loslaufen');
+  else if (room==='zimmer1') help.insertAdjacentHTML('beforeend',' · Shy, Suka oder Wecker anklicken · <kbd>E</kbd> in der Nähe');
+  else if (anstalt.has(room)) help.insertAdjacentHTML('beforeend',' · Ziel anklicken oder <kbd>E</kbd> am Durchgang');
   if (room==='traum') {
     help.textContent='Zum Licht am Wasser · Links zurück zu Hank';
     dream.enter();
@@ -152,6 +176,7 @@ function prepareRoom(from) {
 }
 
 function accessible(x,y) {
+  if (room==='recore') return x>=75 && x<=1570 && y>=eden.floor(x) && y<=900;
   if (room==='traum') return y>=716 && y<=755;
   if(room==='gasse')return streetCrew.accessible(x,y);
   if(room==='wohnzimmer')return livingRoom.accessible(x,y);
@@ -159,7 +184,8 @@ function accessible(x,y) {
   if (room==='rathaus') return y>=(x<280?660:696);
   if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
   if (room==='eingang') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
-  if (room==='empfang') return y>=765;
+  if (anstalt.has(room)) return y>=790;
+  if (room==='empfang') return y>=(x>318 && x<1080?800:765);
   if (room==='einbruch') return y>=755 && x<1575;
   if (room==='wald') return y>=Math.max(655,789-x*0.082) && y<=890 && x>=135;
   if (room!=='markt') return y>=(room==='obstgarten'?465:525);
@@ -226,56 +252,80 @@ function drawExits() {
   ctx.restore();
 }
 
+// Queue the action on the movement target itself. Steering or another click cancels it.
+function approach(x,y,action,reach=155){
+  pointer=null;
+  if(Math.hypot(player.x-x,player.y-y)<=reach){
+    action();
+    return true;
+  }
+  const goal={x,y,onArrival:action};
+  if(room==='gasse')streetCrew.route(goal);
+  else if(room==='wohnzimmer')livingRoom.route(goal);
+  else if(room==='markt' && player.y>485 && y<=485){
+    // Reach the passage above the stalls through its opening on the left.
+    const lane={x:690,y:468,onArrival:()=>{pointer=goal}};
+    pointer=player.y>529 ? {x:690,y:player.y,onArrival:()=>{pointer=lane}} : lane;
+  }else if(room==='markt' && player.y<=485 && y>=574){
+    pointer={x:690,y:468,onArrival:()=>{
+      pointer={x:690,y:628,onArrival:()=>{pointer=goal}};
+    }};
+  }else if(room==='empfang' && player.y<800){
+    pointer={x:player.x,y:826,onArrival:()=>{pointer=goal}};
+  }else pointer=goal;
+  return true;
+}
+
 function interactAt(x,y) {
+  if (anstalt.has(room)) return anstalt.click(x,y);
   if (room==='traum') return dream.click(x,y);
   if(room==='gasse'&&streetCrew.click(x,y))return true;
   if(room==='gasse' && x>427 && x<511 && y>310 && y<508){
-    location.hash='wohnzimmer';
-    return true;
+    return approach(469,563,()=>{location.hash='wohnzimmer';});
   }
   if(room==='wohnzimmer' && x<192 && y>191 && y<590){
-    location.hash='gasse';
-    return true;
+    return approach(130,650,()=>{location.hash='gasse';});
   }
   if(room==='wohnzimmer'&&livingRoom.click(x,y))return true;
   if(room==='lieferhof'&&snackVan.click(x,y))return true;
   if (room==='markt' && x>801 && x<897 && y>282 && y<402) {
-    enterTownHall();
-    return true;
+    return approach(849,466,enterTownHall);
   }
   if (room==='rathaus' && x<256 && y>155 && y<652) {
-    location.hash='markt';
-    return true;
+    return approach(190,725,()=>{location.hash='markt'});
   }
   if (room==='markt' && x>346 && x<405 && y>302 && y<430) {
-    location.hash='kruste';
-    return true;
+    return approach(375,466,()=>{location.hash='kruste';});
   }
   if (room==='kruste' && x<204 && y>193 && y<738) {
-    location.hash='markt';
-    return true;
+    return approach(119,785,()=>{location.hash='markt'});
   }
   if (room==='lieferhof' && x>1230 && x<1430 && y>230 && y<550) {
-    if (chapters.pitOpen()) location.hash='motorsport';
-    else speech={text:'Charlie will Körnerbrot. Schau mal bei „Zur Kruste“!',x:1315,y:181,until:performance.now()+3200};
-    return true;
+    return approach(1330,575,()=>{
+      if (chapters.pitOpen()) location.hash='motorsport';
+      else speech={text:'Charlie will Körnerbrot. Schau mal bei „Zur Kruste“!',x:1315,y:181,until:performance.now()+3200};
+    });
   }
   if (room==='obstgarten' && x>420 && x<645 && y>300 && y<450) {
-    if (!inventory.installBelt()) {
-      speech={text:'Der Keilriemen fehlt! In Box 23 hängt bestimmt einer.',x:540,y:288,until:performance.now()+4000};
-      return true;
-    }
-    location.hash='provence';
-    return true;
+    return approach(540,527,()=>{
+      if (inventory.installBelt()) location.hash='provence';
+      else speech={text:'Der Keilriemen fehlt! In Box 23 hängt bestimmt einer.',x:540,y:288,until:performance.now()+4000};
+    });
   }
   const exit=rooms[room].exits.find(e=>exitAvailable(e)&&Math.hypot(x-e.x,y-e.y)<48);
   if (exit?.to==='wald') { pointer={x:35,y:exit.y}; return true; }
+  if (exit && exit.y<650) {
+    if (room==='markt' && exit.to==='lieferhof')return approach(1120,451,()=>{location.hash='lieferhof'});
+    if (room==='markt' && exit.to==='obstgarten')return approach(341,489,()=>{location.hash='obstgarten'});
+    // The marker can extend beyond its doorway. Use the same interaction at its centre.
+    if(x!==exit.x || y!==exit.y)return interactAt(exit.x,exit.y);
+  }
   if (exit) { location.hash=exit.to; return true; }
   if (room==='einbruch') return courtyardAction(x,y);
   if (room==='eingang') return groundsAction(x,y);
   if (room==='empfang') return receptionAction(x,y);
   if (room!=='wald') return false;
-  if (!inventory.has('glubschi') && Math.hypot(x-spider.x,y-spider.y)<100) { babyTalk(); return true; }
+  if (!inventory.has('glubschi') && Math.hypot(x-spider.x,y-spider.y)<100) return approach(spider.x,812,babyTalk);
   return false;
 }
 
@@ -679,37 +729,43 @@ function drawBrick() {
 
 function courtyardAction(x=player.x,y=500) {
   if (keyVisible && (!arguments.length || Math.hypot(x-268,y-535)<85)) {
-    keyVisible=false;
-    hasKey=true;
-    inventory.add('key');
-    document.querySelector('#punch').textContent='Untersuchen · Leertaste';
-    courtyardSay('Tanya: Schlüssel eingesteckt! Jetzt zur Tür rechts.');
+    return approach(268,815,()=>{
+      keyVisible=false;
+      hasKey=true;
+      inventory.add('key');
+      document.querySelector('#punch').textContent='Untersuchen · Leertaste';
+      courtyardSay('Tanya: Schlüssel eingesteckt! Jetzt zur Tür rechts.');
+    });
   } else if (arguments.length && pickDandelion(x,y)) {
     return true;
   } else if (!inventory.brickFound() && (arguments.length
       ? Math.abs(x-looseBrick.x)<58 && Math.abs(y-looseBrick.y)<34
       : Math.hypot(player.x-looseBrick.x,player.y-looseBrick.y)<185)) {
-    inventory.add('brick');
+    return approach(looseBrick.x,805,()=>inventory.add('brick'));
   } else if (!arguments.length && pickDandelion()) {
     return true;
   } else if (arguments.length && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
     courtyardSay(hasKey ? 'Lany: Probier den Schlüssel. Ich bleib hier unterm Arm.'
       : 'Lany: Die Socke in der Maschine klingt verdächtig metallisch.');
   } else if (x<405 && y>365 && y<730) {
-    if (washStarted===null) washStarted=performance.now();
-    courtyardSay(keyVisible ? 'Lany: Klick auf den Schlüssel oder drück E!'
+    return approach(268,815,()=>{
+      if (washStarted===null) washStarted=performance.now();
+      courtyardSay(keyVisible ? 'Lany: Klick auf den Schlüssel oder drück E!'
       : hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
       : 'Tanya: Seit wann klappern Socken?');
+    });
   } else if (x>1130 && y>275 && y<695) {
-    if (hasKey) location.hash='eingang';
-    else courtyardSay(keyVisible ? 'Lany: Der Schlüssel steckt noch in der Maschine!'
+    return approach(1340,815,()=>{
+      if (hasKey) location.hash='eingang';
+      else courtyardSay(keyVisible ? 'Lany: Der Schlüssel steckt noch in der Maschine!'
       : 'Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
+    });
   } else if (y>150 && y<330 && x>185 && x<610) {
-    courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?');
+    return approach(422,810,()=>courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?'));
   } else if (y>350 && y<630) {
-    courtyardSay(hasKey ? 'Lany: Mit dem Schlüssel kommen wir rechts raus.'
+    return approach(clamp(x,115,1510),810,()=>courtyardSay(hasKey ? 'Lany: Mit dem Schlüssel kommen wir rechts raus.'
       : x<780 ? 'Tanya: OLF war zehnmal hier. Wie kam der wieder raus?'
-      : 'Lany: Du wolltest hier unbedingt rein. Jetzt such in der Maschine!');
+      : 'Lany: Du wolltest hier unbedingt rein. Jetzt such in der Maschine!'));
   } else return false;
   pointer=null;
   return true;
@@ -751,7 +807,7 @@ function drawCourtyard(now,bg) {
 }
 
 let groundsTopic='', knockTime=-Infinity;
-let kickStart=-Infinity;
+let kickStart=-Infinity, kickSoundPending=false;
 const kickDuration=660, contactTime=300;
 const groundsLines={
   bin:['Tanya: Alles Negative muss weg. Soll ich dich da reinstecken, Einhörnchen?',
@@ -779,6 +835,12 @@ function throwBrick(x,y) {
     return;
   }
   pointer=null;
+  if(Math.abs(player.x-target.x)>390){
+    const from=target.x+Math.sign(player.x-target.x)*270;
+    return approach(from,815,()=>{
+      if(inventory.selected()==='brick')throwBrick(x,y);
+    },0);
+  }
   player.face=target.x<player.x ? -1 : 1;
   brickFlight={target,start:performance.now(),x:player.x+player.face*62,y:player.y-218};
   inventory.deselect();
@@ -803,7 +865,7 @@ function drawWindowDamage(now) {
   if (flight && inventory.has('brick')) {
     inventory.breakWindow(flight.target.id);
     showWindowHint();
-    gameAudio.hit('burst',1.45);
+    if (soundSlider.valueAsNumber) playClip('burst',1.45);
     courtyardSay('Lany: Ich hätte erst mal geklopft.');
   }
   const pane=brokenPane();
@@ -858,21 +920,25 @@ function showWindowHint() {
 function enterWindow() {
   const pane=brokenPane();
   if (!pane || brickFlight || performance.now()-kickStart<kickDuration) return;
-  picture('empfang');
+  picture(rooms.empfang.art);
   pointer={x:pane.x,y:815,onArrival:()=>{location.hash='empfang';}};
 }
 
-let landingStart=-Infinity;
+let landingStart=-Infinity, leftByFrontDoor=false;
 function receptionAction(x=player.x,y=485) {
-  if (x<350 && y<610) location.hash='eingang';
-  else if (Math.hypot(x-735,y-487)<65) {
-    gameAudio.hit('desk-bell');
-    courtyardSay('Lany: Zwei neue Patienten. Einer davon waschbar.');
-  } else if (x>1155 && x<1500 && y>245 && y<710) {
-    courtyardSay('Tanya: Abgeschlossen.');
-  } else return false;
-  pointer=null;
-  return true;
+  if (x<350 && y<610) return approach(209,821,()=>{location.hash='eingang'});
+  else if (Math.hypot(x-768,y-542)<65) {
+    return approach(768,839,()=>{
+      if (soundSlider.valueAsNumber) playClip('desk-bell');
+      courtyardSay('Lany: Zwei neue Patienten. Einer davon waschbar.');
+    });
+  } else if (x>1120 && x<1470 && y>235 && y<742) {
+    // The front door opens from the inside only.
+    return approach(1297,825,()=>{leftByFrontDoor=true;location.hash='eingang'});
+  } else if (x>=1500 && (!arguments.length || y>=285)) {
+    return approach(1550,818,()=>{location.hash='treppenhaus'});
+  }
+  return false;
 }
 
 function groundsAction(x=player.x,y=500) {
@@ -896,9 +962,16 @@ function groundsAction(x=player.x,y=500) {
   else if (y<245) topic='tower';
   else if (x>=763 && x<=909 && y>=395 && y<=537) topic='door';
   else return false;
+  if(topic==='bin' || topic==='door' || topic==='tower'){
+    return approach(topic==='bin'?234:topic==='tower'?1190:836,810,()=>respondOutside(topic));
+  }
+  return respondOutside(topic);
+}
+
+function respondOutside(topic){
   if (topic==='door') knockTime=performance.now();
   const reply=groundsTopic===topic && speech.until>performance.now();
-  if (topic==='sheep' && !reply) {
+  if (topic==='sheep' && (!reply || Math.abs(player.x-1221)>160)) {
     pointer={x:1221,y:734,face:1,onArrival:greetDatsch};
     groundsTopic='';
     return true;
@@ -911,6 +984,7 @@ function groundsAction(x=player.x,y=500) {
 
 function greetDatsch(now) {
   kickStart=now;
+  kickSoundPending=true;
   groundsTopic='sheep';
   courtyardSay(groundsLines.sheep[0]);
 }
@@ -1011,7 +1085,7 @@ const flowerSpots={
   rathaus:[[345,609,.82,-6]], wohnzimmer:[[1518,353,.95,-6]],
   kruste:[[917,631,.77,-5]], lieferhof:[[235,495,1,-5]],
   obstgarten:[[994,539,1.1,6]], wald:[[1483,739,1,-6]],
-  empfang:[[1603,563,1.12,-6]],
+  empfang:[[399,456,1.18,6]],
   einbruch:[[481,634,.82,-5],[512,614,.86,6]],
   eingang:[
   [472,584,.49,-4],[490,582,.32,5],[463,592,.35,-6],
@@ -1038,15 +1112,17 @@ function pickDandelion(x=player.x,y=player.y) {
   if (nearest===null) return false;
   pointer=null;
   groundsTopic='';
-  inventory.pickDandelion(nearest);
-  return true;
+  // Use the floor below the flower and avoid the automatic exits on the lawn.
+  const floor={markt:701,gasse:582,wohnzimmer:672,lieferhof:700,rathaus:729,
+    kruste:770,obstgarten:607,wald:795};
+  return approach(clamp(nearest,110,1550),floor[room]??824,()=>inventory.pickDandelion(nearest));
 }
 
 function drawDandelions() {
   const forest=room==='wald';
   const ink=forest?'#161616':'#211522';
   for (const [x,y,size,lean] of flowerSpots[room] || []) {
-    if (room!=='einbruch' && room!=='eingang' && inventory.pickedFlowerX()!=null) return;
+    if (room!=='einbruch' && room!=='eingang' && room!=='treppenhaus' && inventory.pickedFlowerX()!=null) return;
     ctx.save();
     ctx.translate(x,y);
     ctx.scale(size,size);
@@ -1104,7 +1180,12 @@ function drawDandelions() {
 
 function drawGrounds(now,bg) {
   drawWindowDamage(now);
-  drawDatsch(now-kickStart-contactTime,bg);
+  const age=now-kickStart-contactTime;
+  if(kickSoundPending && age>=0){
+    kickSoundPending=false;
+    if(age<420 && soundSlider.valueAsNumber) playClip('datsch');
+  }
+  drawDatsch(age,bg);
   ctx.save();
   for (const x of [644,1028]) {
     const glow=ctx.createRadialGradient(x,415,5,x,415,58);
@@ -1143,11 +1224,15 @@ function drawKick(sheet,age) {
 
 function drawDuo(now,pose) {
   const {x,y,face}=player;
-  const sheet=picture('duo');
+  const sheet=picture('tanya-telany');
   const scale=(385+(y-755)*0.45)/955;
   if (landingStart===null && sheet.naturalWidth) landingStart=now;
   const landing=landingStart===null ? 0 : Math.min(1,(now-landingStart)/500);
-  const [left,center,right]=[[0,265,470],[470,727,1000],[1000,1260,1536]][pose];
+  const age=now-kickStart;
+  const kicking=room==='eingang' && age>=0 && age<kickDuration;
+  const frame=[
+    [0,265,470,159],[470,731,1000,628],[1000,1241,1536,1124]
+  ][kicking ? 0 : pose];
   oval(x,y,83*landing,12*landing,'#20173265',0,false);
   ctx.save();
   // Drop from the inside sill to the floor, feet first.
@@ -1155,9 +1240,10 @@ function drawDuo(now,pose) {
   ctx.rotate(.21*(1-landing));
   ctx.scale(-face*scale,scale);
   if (sheet.naturalWidth) {
-    const age=now-kickStart;
-    if (room==='eingang' && age>=0 && age<kickDuration) drawKick(sheet,age);
-    else ctx.drawImage(sheet,left,0,right-left,1024,left-center,-995,right-left,1024);
+    if (kicking) drawKick(sheet,age);
+    if(kicking||landing<1||speech.until>now||pointer||inventory.active())lastAction=now;
+    const space=face>0?1672-x:x;
+    inspection.draw(sheet,now,frame,kicking,space>335*scale?now-lastAction:0);
   }
   ctx.restore();
   ctx.strokeStyle='#281934';
@@ -1645,6 +1731,8 @@ function drawWaitingSalesman(now) {
 }
 
 function drawRoom(now,walking) {
+  if (room==='recore') return eden.draw(now,walking);
+  if (anstalt.has(room)) return anstalt.draw(now,walking);
   const bg=picture(rooms[room].art);
   if (!bg.naturalWidth) { ctx.clearRect(0,0,1672,941); return; }
   const pose=walking ? [0,1,0,2][Math.floor(now/115)%4] : 0;

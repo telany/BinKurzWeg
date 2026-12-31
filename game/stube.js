@@ -35,6 +35,10 @@ const livingRoom=(()=>{
     const goal=tea?{x:635,y:708,face:1,onArrival:punch}:
       seated?{x:513,y:686,face:-1,onArrival:punch}:
       {x:lamp?642:tv?1149:1291,y:632,face:lamp?-1:1,onArrival:punch};
+    route(goal);
+    return true;
+  }
+  function route(goal){
     // Approach via the open lane, even when starting below the coffee table.
     if(player.y>706){
       let turn=player.x;
@@ -44,7 +48,6 @@ const livingRoom=(()=>{
         pointer={x:turn,y:656,onArrival:()=>{pointer=goal}};
       }};
     }else pointer=goal;
-    return true;
   }
   function hit(now){
     const fist=player.x+player.face*65;
@@ -214,5 +217,5 @@ const livingRoom=(()=>{
     drawSoot(now);
     furnitureLayer(false,now);
   }
-  return {reader,prepare,accessible,click,hit,background,foreground:now=>furnitureLayer(true,now)};
+  return {reader,prepare,accessible,route,click,hit,background,foreground:now=>furnitureLayer(true,now)};
 })();

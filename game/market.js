@@ -99,7 +99,7 @@ async function openMarket() {
   }
   if (next==='einbruch' && location.hash!=='#waschhof') history.replaceState(history.state,'','#waschhof');
   if (location.hash==='#stadt') history.replaceState(history.state,'','#kirchplatz');
-  if (next==='empfang' && !brokenPane()) {
+  if (next==='empfang' && room!=='treppenhaus' && !anstalt.tour && !brokenPane()) {
     location.replace('#eingang');
     return;
   }
@@ -155,17 +155,19 @@ document.querySelector('#leave').onclick = () => { location.hash = ''; };
 document.querySelector('#punch').onclick = () => { punch(); canvas.focus(); };
 window.addEventListener('keydown', e => {
   if (market.hidden || market.inert) return;
+  if (chapters.ednaRoom(room)) lastAction=performance.now();
   if (hank.active()) return;
   if (inventory.active()) return;
   if ((hollow.busy() || (room==='obstgarten' && gardenScene.busy())) && e.code!=='Escape') return;
   if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
-    if (e.code==='KeyE' && room==='empfang' && player.x<350) { receptionAction(); return; }
+    if (e.code==='KeyE' && room==='empfang' && (player.x<350 || player.x>1120)) { receptionAction(); return; }
     if (e.code==='KeyE' && room==='markt' && !chapters.pitOpen() &&
         Math.hypot(player.x-charlie.x,player.y-charlie.y)<126) {
       feedCharlie();
       return;
     }
     if (e.code==='KeyI') { inventory.open(); return; }
+    if (e.code==='KeyE' && anstalt.has(room)) { anstalt.use(); return; }
     if (e.code==='KeyE' && room!=='einbruch' && room!=='eingang' && room!=='wald' && pickDandelion()) return;
     if (room==='wald' && e.code==='KeyH') { hank.start(); return; }
     if (room==='wald' && e.code==='KeyE') { inventory.takeSpider(); return; }
@@ -215,6 +217,7 @@ function steer(e) {
     y: (e.clientY - box.top) * canvas.height / box.height };
 }
 canvas.onpointerdown = e => {
+  if (chapters.ednaRoom(room)) lastAction=performance.now();
   if (hollow.busy()) return;
   if (room==='obstgarten' && gardenScene.busy()) return;
   if (room==='hafen') { steer(e); storm.select(pointer.x,pointer.y); pointer=null; return; }
@@ -231,7 +234,9 @@ canvas.onpointerdown = e => {
   if (room==='kruste') {
     const {x,y}=target;
     if (x>236 && x<401 && y>352 && y<503) {
-      speech={text:'Bananen-Schoko-Muffins. Fast wie meine!',x:315,y:345,until:performance.now()+2400};
+      approach(315,779,()=>{
+        speech={text:'Bananen-Schoko-Muffins. Fast wie meine!',x:315,y:345,until:performance.now()+2400};
+      });
       return;
     }
     const item=bakeryTargets.find(obj=>obj.contains?.(x,y));
@@ -334,6 +339,8 @@ const bakeryTargets = [
   {x:1575,y:321,contains:(x,y)=>x>1435 && x<1610 && y>332 && y<425,sound:'baker',lines:['ICH BIN SCHON DURCH!', 'Noch fünf Minuten, hat er gesagt.']},
 ];
 function punch() {
+  if (chapters.ednaRoom(room)) lastAction=performance.now();
+  if (room==='recore') { eden.call(); return; }
   if (hollow.busy()) return;
   const now = performance.now();
   if (room==='obstgarten' && gardenScene.busy()) return;
@@ -344,6 +351,7 @@ function punch() {
   if (room === 'einbruch') { courtyardAction(); return; }
   if (room === 'eingang') { groundsAction(); return; }
   if (room === 'empfang') { receptionAction(); return; }
+  if (anstalt.has(room)) { anstalt.use(); return; }
   if (room==='traum') { dream.touch(); return; }
   if (room === 'wald') { babyTalk(); return; }
   if (room==='lieferhof' && snackVan.punch()) return;
@@ -368,6 +376,10 @@ function punch() {
     const fist = player.x + player.face*65;
     const target = bakeryTargets.reduce((a,b)=>Math.abs(fist-a.x)<Math.abs(fist-b.x)?a:b);
     if (Math.abs(fist-target.x)>108 || player.y>839 || fist<220 || fist>1610) return;
+    if (target===flourSacks[1] && target.hit!==-Infinity) {
+      location.hash='recore';
+      return;
+    }
     target.hit=now;
     if (target===bakeryMixer.button) {
       bakeryMixer.toggle(now);
@@ -379,7 +391,7 @@ function punch() {
       inventory.add('grainBread');
     }
     flash={x:fist,y:player.y-62,until:now+150};
-    speech={text:nextLine(target),x:target.x,y:target.y,until:now+2150};
+    speech={text:target===flourSacks[1]?'Sand? Noch mal!':nextLine(target),x:target.x,y:target.y,until:now+2150};
     gameAudio.hit(target.sound);
     return;
   }
@@ -1075,6 +1087,7 @@ function draw(now) {
   if (hollow.busy()) dx=dy=0;
   if (room==='empfang' && (landingStart===null || now-landingStart<500)) dx=dy=0;
   if (dx || dy) pointer = null;
+  if (room==='recore' && pointer) eden.route(pointer);
   if ((room==='lieferhof' && snackVan.busy()) || (room==='eingang' && (now-kickStart<kickDuration || brickFlight)) || (room==='obstgarten' && gardenScene.busy())) {
     dx=dy=0;
     pointer=null;
@@ -1097,6 +1110,7 @@ function draw(now) {
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
     const x = clamp(player.x+dx*step,30,1642);
     const y = clamp(player.y+dy*step,395,922);
+    if (room==='recore') player.y=Math.max(player.y,eden.floor(x));
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
     // Slide along an obstacle without approaching the last few pixels forever.

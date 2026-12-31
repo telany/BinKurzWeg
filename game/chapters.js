@@ -6,10 +6,11 @@ const chapters=(()=>{
     {title:'Thank God you’re here',tag:'Ein Schlag genügt. Fast.',art:'kapitel-0.webp',
       scenes:['markt','rathaus','kruste','lieferhof','gasse','wohnzimmer','obstgarten']},
     {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'coo'},
-    {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2.webp',scenes:['einbruch','eingang','empfang'],sound:'rustle'},
+    {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2-telany.webp',scenes:['einbruch','eingang','empfang',...anstalt.ids],sound:'rustle'},
     {title:'Battlefield V',tag:'Provence · Unternehmen Ackergold',art:'kapitel-3.webp',scenes:['provence','kirchplatz','hafen'],sound:'horn'},
     {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['motorsport'],sound:'engine'},
-    {title:'Seastians Traum',tag:'So träumt also ein Baum.',art:'dream.png',scenes:['traum']}
+    {title:'Seastians Traum',tag:'So träumt also ein Baum.',art:'dream.png',scenes:['traum']},
+    {title:'ReCore',tag:'Sand im Getriebe',art:'recore.webp',scenes:['recore']}
   ];
   const find=id=>list.find(c=>c.scenes.includes(id));
   const library=document.querySelector('#library');
@@ -43,6 +44,7 @@ const chapters=(()=>{
   }
   // The labels mark the actual junctions between worlds.
   const paths=[
+    ['markt','recore','Bäckerei',397,195,'Schlag zweimal auf den rechten Mehlsack in der Bäckerei.','M300 190 L509 195'],
     ['wald','traum','Baumhöhle',154,210,'Gib Hank den Jahresring und schick Glubschi noch einmal in den Baum.','M102 82 C110 216 185 190 185 287 S235 356 300 356'],
     ['markt','wald','Obstgarten',210,72,'Hör den beiden Omas auf der Bank im Obstgarten zu.','M300 190 Q270 48 102 82'],
     ['markt','einbruch','Gasse',390,71,'Folge der Gasse nach rechts bis zum Waschhof.','M300 190 Q345 40 498 82'],
@@ -51,6 +53,7 @@ const chapters=(()=>{
   ];
   const places={traum:'Seastians Traum',markt:'Markt',wald:'Hanks Wald',einbruch:'Waschhof',provence:'Provence',motorsport:'Box 23'};
   const visited=new Set();
+  places.recore='Far Eden';
   for(const id of list.flatMap(c=>c.scenes)){
     try{if(localStorage.getItem('bkw.visited.'+id)==='1')visited.add(id)}catch{}
   }
@@ -94,7 +97,8 @@ const chapters=(()=>{
       if(c.scenes.length>1&&total){
         const trail=document.createElement('div');
         trail.className='places';
-        trail.textContent=c.scenes.filter(id=>visited.has(id)).map(id=>places[id]||rooms[id].name).join('  ·  ');
+        const names=c.scenes.filter(id=>visited.has(id)).map(id=>places[id]||rooms[id].name);
+        trail.textContent=names.slice(0,7).join('  ·  ')+(total>7?'  ·  +'+(total-7):'');
         info.append(trail);
       }
       launch.textContent='Eintauchen → '+places[entry(c)];

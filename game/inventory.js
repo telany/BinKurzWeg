@@ -154,10 +154,11 @@ const inventory = (() => {
   }
   function takeSpider() {
     if (room !== 'wald' || items.has('glubschi')) return;
-    pointer = null;
-    add('glubschi');
-    babyTalk();
     canvas.focus({preventScroll:true});
+    approach(spider.x,812,()=>{
+      add('glubschi');
+      babyTalk();
+    });
   }
   function open() {
     if (hollow.busy() || (room==='eingang' && brickFlight)) return;

@@ -182,9 +182,12 @@ function speakLine(name, dialogue) {
 }
 const effects = new Map();
 let activeReaction, reactionTimer, lidTimer;
-function playClip(name, rate=1, channel='sound') {
+function getClip(name,channel='sound') {
   if (!effects.has(name)) effects.set(name, effect(name,channel));
-  const clip = effects.get(name);
+  return effects.get(name);
+}
+function playClip(name, rate=1, channel='sound') {
+  const clip = getClip(name,channel);
   audioContext?.resume();
   clip.preservesPitch=false;
   clip.playbackRate=rate;

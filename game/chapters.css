@@ -16,6 +16,8 @@
 #paths text.linked {fill:#ffe397}
 #paths path.linked {stroke:#ffdd85;filter:drop-shadow(0 0 3px #ffae46)}
 #choices button {position:absolute;width:25%;aspect-ratio:1;transform:translate(-50%,-50%);padding:0;background:none;outline:none}
+#choices [data-world=recore] {left:85%;top:44%;width:12%}
+#choices [data-world=recore] span {background:url('recore.webp') center/cover;border-radius:50%;overflow:hidden;box-shadow:0 0 1.5cqw #64eeff88}
 #choices [data-world=traum] {left:50%;top:81%;width:16%}
 #choices [data-world=traum] span {background:url('dream.png') center/cover;border-radius:50%;overflow:hidden;box-shadow:0 0 1.5cqw #64eeff88}
 #choices [data-world=markt] {left:50%;top:43%;width:30%}
