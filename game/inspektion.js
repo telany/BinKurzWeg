@@ -1,7 +1,6 @@
 // Coordinates follow the standing pose of tanya-telany.png, facing left.
 const inspection=(()=>{
-  const ink='#0b080c',skin='#ffe0be',pink='#ff92c9';
-  const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+  const ink='#0b080c';
   function shape(d,fill,weight=6,line=ink){
     const path=new Path2D(d);
     if(fill){ctx.fillStyle=fill;ctx.fill(path);}
@@ -12,7 +11,7 @@ const inspection=(()=>{
     ctx.drawImage(sheet,0,0,470,1024,0,0,470,1024);
     ctx.restore();
   }
-  function eyes(x,blink,down=0){
+  function eyes(x,blink){
     // Wipe both painted pupils before changing the gaze.
     ctx.save();ctx.translate(x-159,0);
     oval(213,165,6,7,'#fcfcfc',0,false);
@@ -23,95 +22,88 @@ const inspection=(()=>{
     for(const [cx,rx] of [[166,19],[233,29]]){
       if(blink){
         shape(`M${cx-rx} 165 q${rx} 13 ${2*rx} 0`,null,7);
-      }else oval(cx===166?159:219,165+down,7,7,'#090709',0,false);
+      }else oval(cx===166?159:219,165,7,7,'#090709',0,false);
     }
     ctx.restore();
   }
-  function toy(heldSheet,tilt,swing,blink){
+  // Each cel contains the complete grip, hair, head and toy. Register the
+  // dress at the hips so that the original shoes stay planted throughout.
+  const sheets=[
+    ['blick',431,[225,660,1106,1545,216,660,1103,1547]],
+    ['wurf',433,[222,600,1105,1545,217,660,1105]],
+    ['pflege',434,[202,612,1056,1499,192,636,1079,1524]],
+    ['pause',437,[221,664,1106,1550,220,664,1106,1550]]
+  ];
+  // Pairs of cel number and exposure in milliseconds.
+  const actions=[
+    [0,[[1,360],[2,160],[3,170],[4,730],[5,540],[6,115],[5,350],[7,810],[4,330],[3,140],[2,140],[1,240]]],
+    [1,[[0,460],[1,230],[0,85],[2,85],[3,820],[5,390],[6,660],[0,180]]],
+    [2,[[0,480],[2,1810],[0,300]]],
+    [2,[[4,380],[5,160],[6,170],[7,340],[6,140],[5,110],[4,180],[5,140],[6,170],[7,620],[5,160],[4,180]]],
+    [3,[[0,470],[1,280],[0,660]]],
+    [3,[[2,240],[3,980],[2,470],[3,670],[2,170]]],
+    [3,[[4,900],[5,740],[6,310],[7,600],[4,430]]]
+  ];
+  function render(sheet,atlas,id,cel,u){
+    cut(sheet,'M183 552 L166 655 L100 1024 H450 V670 L351 552Z');
+    const [,base,hips]=sheets[id];
+    const x=Math.round(cel%4*443.5),y=cel<4?0:444;
     ctx.save();
-    ctx.rotate(swing);
-    for(const [i,c] of ['#ff733a','#ffdf36','#69c66e','#56bde7','#9c6edb'].entries()){
-      const tail=new Path2D(`M27 ${61+i*7} C82 ${46+i*10} 56 119 95 114`);
-      ctx.strokeStyle=ink;ctx.lineWidth=14;ctx.stroke(tail);
-      ctx.strokeStyle=c;ctx.lineWidth=8;ctx.stroke(tail);
+    ctx.translate(267,554);
+    ctx.scale(-1.22,1.22);
+    ctx.translate(-hips[cel],-base-y);
+    if(id===2&&cel===2){
+      // The hoof stays in the grip. Swing the plush as a single rigid body.
+      ctx.drawImage(atlas,x,y,443,145,x,y,443,145);
+      ctx.drawImage(atlas,x,145,318,64,x,145,318,64);
+      ctx.drawImage(atlas,x,209,288,234,x,209,288,234);
+      ctx.translate(1227,145);
+      ctx.rotate(-.30*Math.sin(4*Math.PI*u)*Math.exp(-1.6*u));
+      ctx.drawImage(atlas,1205,145,125,64,-22,0,125,64);
+      ctx.drawImage(atlas,1175,209,155,156,-52,64,155,156);
+    }else{
+      ctx.drawImage(atlas,x,y,443,443,x,y,443,443);
     }
-    shape('M-29 31 Q-39 49 -35 92 Q-38 128 -9 117 L-4 99 Q-5 131 25 116 Q43 54 25 31Z','#fffaf6');
-    shape('M-35 98 Q-22 92 -8 98 Q-9 124 -26 118 Q-37 117 -35 98Z M-4 100 Q13 94 29 99 Q29 120 12 120 Q-3 120 -4 100Z',pink,5);
+    if(id===1&&cel===3){
+      // Release and catch above the palms, with a slow apex.
+      ctx.translate(hips[cel]+128-16*u+38*Math.sin(Math.PI*u),base-239+7*u-4*u*(1-u)*228);
+      ctx.rotate(.28*Math.sin(Math.PI*u));
+      ctx.drawImage(atlas,1440,520,234,254,-85,-92,170,184);
+    }
     ctx.restore();
-    ctx.save();ctx.rotate(tilt);ctx.scale(-1,1);
-    // Keep the original ears, horn, forelock and thread colours.
-    ctx.translate(-310,-386);
-    cut(heldSheet,'M250 386 L258 380 L236 379 L257 355 Q239 344 247 326 Q257 311 277 330 L285 322 L294 289 L321 316 L330 328 Q341 309 355 321 Q370 332 358 354 Q383 404 340 426 L277 431 Q251 416 250 386Z');
-    shape('M263 383 Q286 360 321 357 L345 351 Q378 365 359 405 Q343 439 299 433 Q254 426 263 383Z','#fffaf8',5);
-    cut(heldSheet,'M240 379 Q271 357 270 348 L296 336 L316 322 Q349 328 348 361 L339 353 L331 369 L324 359 L303 375 L310 363 L289 374Z');
-    ctx.translate(310,386);
-    for(const [x,y,r] of [[-30,-2,10],[6,4,16]]){
-      if(!blink){
-        oval(x,y,r+3,r+3,ink,0,false);
-        oval(x,y,r,r,'#632684',0,false);
-        oval(x-3,y,r*.64,r*.8,'#280f37',0,false);
-        oval(x+2,y-4,r*.34,r*.34,'white',0,false);
+  }
+  let start=12000,lastIdle=0,choice=0,remaining=[];
+  function next(){
+    if(!remaining.length)remaining=actions.map((_,i)=>i).filter(i=>i!==choice);
+    choice=remaining.splice(Math.floor(Math.random()*remaining.length),1)[0];
+  }
+  function animate(sheet,idle){
+    if(idle<lastIdle){
+      if(lastIdle>=start)next();
+      start=12000;
+    }
+    lastIdle=idle;
+    if(idle<start-2000)return false;
+    const [id,frames]=actions[choice];
+    const atlas=picture('afk-'+sheets[id][0]+'.webp');
+    let t=idle-start;
+    if(t<0)return false;
+    for(const [cel,duration] of frames){
+      if(t<duration){
+        if(!atlas.naturalWidth)return false;
+        render(sheet,atlas,id,cel,t/duration);
+        return true;
       }
-      shape(`M${x-r-3} ${blink?y:y-10} l${2*r+5} ${blink?1:-5}`,null,4);
+      t-=duration;
     }
-    shape('M-23 23 l3 2 M-9 24 l3 -2',null,3);
-    ctx.restore();
-  }
-  function pose(sheet,t){
-    const up=smooth(t/1.05)*smooth((4.9-t)/1.05);
-    const tilt=smooth((t-1.42)/.38)-smooth((t-2.27)/.43)
-      -.78*(smooth((t-2.69)/.37)-smooth((t-3.45)/.32));
-    const arc=Math.sin(Math.PI*up);
-    ctx.lineJoin='round';ctx.lineCap='round';
-    cut(sheet,'M0 530 V260 H220 L204 322 L219 413 L195 530Z');
-    shape('M245 187 Q353 207 435 462 L381 414 L408 472 L288 411Z','#171419',4);
-    const cloth=ctx.createLinearGradient(0,395,0,532);
-    cloth.addColorStop(0,'#342e33');
-    cloth.addColorStop(1,'#40383a');
-    shape('M200 292 Q235 266 307 289 Q354 329 342 405 L354 532 L190 532 L204 426 Q169 388 177 340Z',cloth);
-    cut(sheet,'M0 526 H470 V1024 H0Z');
-    shape('M191 526 L200 476 M354 528 L346 475',null,5);
-    shape('M217 218 L279 198 Q271 268 295 287 Q250 342 217 287 L231 280Z',skin);
-    ctx.save();
-    ctx.translate(239,271);ctx.rotate(-.16*arc+.19*tilt);ctx.translate(-239,-271);
-    cut(sheet,'M0 0 H470 V482 L395 434 L348 310 L317 290 L281 268 L278 239 L232 270 L218 281 L177 305 L0 452Z');
-    eyes(159,t>2.42&&t<2.54,10*arc);
-    ctx.restore();
-    // The wrist travels around the torso first, then rises to eye level.
-    const x=310-287*up-56*arc,y=386-212*up+72*arc;
-    const wx=x-15+50*up,wy=y+69+24*up;
-    const ex=372-198*up+12*arc,ey=423+104*arc;
-    const sleeve=new Path2D(`M301 331 Q${(301+ex)/2+12} ${(331+ey)/2} ${ex} ${ey} Q${(ex+wx)/2} ${(ey+wy)/2+8} ${wx} ${wy}`);
-    ctx.lineWidth=84;ctx.strokeStyle=ink;ctx.stroke(sleeve);
-    ctx.lineWidth=70;ctx.strokeStyle='#352e34';ctx.stroke(sleeve);
-    ctx.save();ctx.translate(x,y);
-    toy(sheet,-.2*(1-up)-.24*tilt,.25*arc*(t<2?-1:1),t>3.18&&t<3.31);
-    ctx.save();ctx.translate(wx-x,wy-y);ctx.rotate(.95*up);
-    shape('M9 -21 Q-8 -35 -27 -25 Q-48 -28 -52 -13 Q-60 -5 -54 3 Q-57 14 -48 19 Q-36 36 -1 23 L12 22Z',skin);
-    shape('M-52 -13 L-34 -12 M-54 2 L-36 3 M-48 18 L-33 17',null,4);
-    ctx.restore();ctx.restore();
-    for(const side of [-1,1]){
-      ctx.save();ctx.translate(x+side*22,y+35);ctx.rotate(.26*arc+up*.16*side);
-      shape('M-12 0 Q-24 47 -5 49 Q15 54 14 32 L13 1 Q4 -10 -12 0Z','#fff7f9',5);
-      shape('M-14 32 Q-1 24 14 31 Q17 51 -2 50 Q-15 48 -14 32Z',pink,5);
-      ctx.restore();
-    }
+    next();
+    start=idle+15000+Math.random()*15000;
+    return false;
   }
   function draw(sheet,now,frame,kicking,idle){
     const [left,center,right,pupilX]=frame;
-    const t=((idle-12000)%31000)/1000;
     ctx.save();ctx.translate(-center,-995);
-    const inspecting=t>=0&&t<4.9;
-    if(inspecting){
-      const blend=smooth(Math.min(t,4.9-t)/.16);
-      if(blend<1){
-        ctx.drawImage(sheet,0,0,470,1024,0,0,470,1024);
-        eyes(159,false);
-        ctx.globalAlpha=blend;
-      }
-      pose(sheet,t);
-    }
-    else {
+    if(!animate(sheet,idle)){
       if(!kicking)ctx.drawImage(sheet,left,0,right-left,1024,left,0,right-left,1024);
       eyes(pupilX,now%9900<110||(now+3870)%9900<120);
     }
