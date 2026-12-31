@@ -44,11 +44,39 @@ const inspection=(()=>{
     [3,[[2,240],[3,980],[2,470],[3,670],[2,170]]],
     [3,[[4,900],[5,740],[6,310],[7,600],[4,430]]]
   ];
+  // Outer ink lines and folds at y=543 in standing coordinates.
+  const skirtLines=[
+    [[190,251,291,349],[189,251,294,346],[185,252,297,350],[190,234,292,345],
+     [190,236,293,344],[189,234,292,344],[190,235,292,344],[190,236,293,345]],
+    [[188,244,294,348],[188,248,293,348],[183,250,296,351],[186,235,293,350],
+     [186,238,294,350],[183,235,294,350],[183,236,294,350]],
+    [[187,241,293,346],[190,242,292,345],[190,242,292,345],[190,242,292,345],
+     [185,241,295,349],[186,241,296,349],[185,241,295,349],[187,244,298,351]],
+    [[182,246,290,349],[182,255,301,353],[179,256,302,353],[180,258,304,354],
+     [180,254,302,353],[180,255,302,354],[179,255,302,353],[180,257,303,354]]
+  ];
+  function dress(sheet,id,cel){
+    cut(sheet,'M150 951 L216 927 V919 H324 V935 L390 958 V1024 H150Z');
+    const [l,a,b,r]=skirtLines[id][cel];
+    const fabric=ctx.createLinearGradient(0,543,0,918);
+    fabric.addColorStop(0,['#413736','#423737','#473c3b','#403534'][id]);
+    fabric.addColorStop(1,'#40373a');
+    // Keep the top open: a closing stroke would draw a horizontal seam.
+    shape(`M${l} 540 Q${l-13} 635 135 905 Q252 955 409 904 Q${r+18} 675 ${r} 540`,fabric,7,'#070607');
+    const folds=new Path2D(`M${a-3} 541 Q${a-5} 688 206 878 Q${a+8} 705 ${a+3} 541Z
+      M${b-4} 541 Q${b+1} 692 343 820 Q${b+12} 676 ${b+4} 541Z
+      M184 653 Q174 742 168 849 Q184 747 184 653Z
+      M325 702 Q344 826 382 887 Q347 812 325 702Z`);
+    ctx.fillStyle='#070607';ctx.fill(folds);
+    // Keep the lowered hand and the toy outside the fabric clip.
+    const hand=id===2&&cel===2?307:id===3&&cel===0?295:450;
+    ctx.clip(new Path2D(`M-300 -200 H500 V600 H${hand} V543 H160 V600 H-300Z`));
+  }
   function render(sheet,atlas,id,cel,u){
-    cut(sheet,'M183 552 L166 655 L100 1024 H450 V670 L351 552Z');
     const [,base,hips]=sheets[id];
     const x=Math.round(cel%4*443.5),y=cel<4?0:444;
     ctx.save();
+    dress(sheet,id,cel);
     ctx.translate(267,554);
     ctx.scale(-1.22,1.22);
     ctx.translate(-hips[cel],-base-y);
