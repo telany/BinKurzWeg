@@ -7,12 +7,19 @@ backdrop.src = gameAsset('game/market.png');
 cast.src = gameAsset('game/cast.png');
 const keys = new Set();
 const player = { x: 736, y: 792, face: 1, stunnedUntil: 0 };
-const maxHits = 20;
+const maxHits = 15;
 const mayor = { x: 856, y: 790, speed: 0, hits: 0, sound: 'lettuce', lines: [
   'Amtsbeleidigung!', 'Das kommt ins Gemeindeblatt!', 'Ich bin unbestechlich. Außer mit Dressing.',
   'Sie haben mich kalt erwischt!', 'Ich berufe den Salat ein!', 'Das ist doch Rufmord mit Beilage!',
   'Ich verlange ein Kohlitionsgespräch!', 'Noch bin ich im Amt!', 'Meine Kette! Die ist nur geliehen!',
   'Wählen Sie doch einen anderen!', 'Ich hab doch schon den Strunk voll!',
+  'Wer hat Sie denn zur Faust ermächtigt?',
+  'Beschwerden bitte schriftlich. Au!',
+  'Ich fordere eine Neuauszählung der Schläge!',
+  'Das war mein letztes sauberes Blatt!',
+  'Ich hab die Stelle auch nur geerbt!',
+  'Der Brunnen war schon so, als ich kam!',
+  'Nicht ins Gesicht! Das hängt noch auf Plakaten!',
 ] };
 const flowers = [
   { x: 995, y: 710, color: '#ffa45e', tilt: -1, sound: 'rustle', rate:1.13, lines: [
@@ -30,7 +37,9 @@ const props = [
   [1230, 588, 'engine', 'Charlie. P1. Noch Fragen?', 'In England nennen sie mich Charles.', 'Charlé Peugeot, wenn ich bitten darf!', 'Ich war nur kurz in der Box!'],
   [1320, 588, 'pigeon', 'Ich bin nur wegen der Brötchen hier.', 'Gurr nicht so blöd!', 'Der fährt. Ich flieg.'],
   [1440, 587, 'mail', 'Heute keine Post.', 'Empfänger verzogen. Gesicht auch.', 'War das ein Einschreiben mit Rückhand?'],
-  [1550, 665, 'tin', 'Besetzt!', 'Ich arbeite im Homeoffice!', 'Mach den Deckel zu, es zieht!'],
+  [1550, 665, 'tin', 'Besetzt!', 'Ich arbeite im Homeoffice!', 'Mach den Deckel zu, es zieht!',
+    'Kann man hier nicht EINMAL seine Ruhe haben?!', 'Ich zahl hier Miete!',
+    'Ich bin nicht zu Hause!', 'Ich hab nichts bestellt!'],
   [469, 465, 'baker', 'Noch alle Brötchen im Schrank?', 'Ich geh gleich auf wie Hefeteig!', 'Meine Nase war mal ein Baguette.'],
   [1544, 830, 'lettuce', 'Ich bin eine Zimmerpflanze!', 'Ich kandidiere nicht!', 'Welcher Bürgermeister?'],
   [120, 918, 'lettuce', 'Psst! Ich bin im Untergrund.', 'Nur ein Busch. Weitergehen!', 'Ich weiß von nix!'],
@@ -40,6 +49,15 @@ const dandelion = { x: 910, y: 875, sound: 'flower', lines: [
 ] };
 const marketCat = {x:137,y:848,sound:'meow',hit:-Infinity,lines:[
   'Pfoten weg!', 'Du hast noch acht Versuche.', 'Ich kündige. Fang deine Mäuse selbst!',
+  'Ich hab dich nicht gerufen.',
+  'Ich wollte sowieso gerade gehen.',
+  'Der Napf ist übrigens leer. In der Mitte.',
+  'Ich mag dich. Aber bitte woanders.',
+  'Mach die Tür auf. Ich will nicht raus.',
+  'Ich schlafe nicht. Ich ignoriere dich.',
+  'Das kostet dich heute Nacht den Schlaf.',
+  'Streichel mich. NICHT DA!',
+  'Ich hab deine Entschuldigung noch nicht gehört. Sie sollte nach Thunfisch riechen.',
 ]};
 const planters = [764,1090].map(x=>({x,y:442,hit:-Infinity,sound:'burst',
   lines:['Jetzt bin ich bodenständig!', 'Topf war gestern.', 'Ich wollte sowieso umtopfen.']}));
@@ -114,6 +132,7 @@ async function openMarket() {
   }
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
+  if (room==='partybad' && from!==room) partyRadio.enter();
   chapters.cancel();
   if (marketMusic) marketMusic.muted=false;
   syncMusic();
@@ -161,6 +180,8 @@ window.addEventListener('keydown', e => {
   if (inventory.active()) return;
   if ((hollow.busy() || (room==='obstgarten' && gardenScene.busy())) && e.code!=='Escape') return;
   if (!e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (room==='traum' && dream.command(e.code)) { e.preventDefault(); return; }
+    if (room==='traum' && e.code==='KeyE') { dream.touch(); return; }
     if (e.code==='KeyE' && room==='empfang' && (player.x<350 || player.x>1120)) { receptionAction(); return; }
     if (e.code==='KeyE' && room==='markt' && !chapters.pitOpen() &&
         Math.hypot(player.x-charlie.x,player.y-charlie.y)<126) {
@@ -212,8 +233,10 @@ window.addEventListener('keydown', e => {
   if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
   if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space'].includes(e.code)) return;
   e.preventDefault();
-  if (e.code === 'Space' && !e.repeat) punch();
+  if (room==='traum' && !e.repeat && ['Space','KeyW','ArrowUp'].includes(e.code)) dream.jump();
+  else if (e.code === 'Space' && !e.repeat) punch();
   if (room==='provence') roadTrip.startEngine();
+  if(room==='traum' && !e.repeat)keys.delete(e.code);
   keys.add(e.code);
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -462,7 +485,7 @@ function punch() {
     mayor.y = clamp(mayor.y + (mayor.y - player.y) * 0.6, 655, 905);
   }
   const text = target===charlie && !chapters.pitOpen() ? 'Körnerbrot! Keine Kopfnuss!' :
-    burst ? '20/20 · Das Amt ist jetzt frei!' : nextLine(target);
+    burst ? `${maxHits}/${maxHits} · Das Amt ist jetzt frei!` : nextLine(target);
   const vendor = target.sound === 'vendor';
   speech = { text, x: vendor ? 540 : target.x, y: vendor ? 546 : target===marketCat ? 601 : target===bin ? 427 : target.y - 180,
     until: now + Math.max(1800, text.length*57) };
@@ -777,7 +800,7 @@ function feedCharlie() {
     chapters.openPit();
     inventory.notify('Traumpfad geöffnet · Telany Motorsport');
   }
-  playClip('coo');
+  playClip('charlie-coo');
   speech={text:fed ? 'Boxenstopp erledigt! Das Tor im Lieferhof ist offen!' :
     'Für den Weg zur Rennstrecke? Ein Körnerbrot von „Zur Kruste“!',
     x:charlie.x,y:410,until:now+4000};
@@ -1093,6 +1116,18 @@ function draw(now) {
   const down = (a,b) => Number(keys.has(a)||keys.has(b));
   let dx = down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
   let dy = down('KeyS','ArrowDown')-down('KeyW','ArrowUp');
+  if (room==='traum') {
+    // Set iteration follows press order. A quick reversal can overlap the previous key.
+    if(!dx && down('KeyA','ArrowLeft')) {
+      for(const code of keys) {
+        if(code==='KeyA'||code==='ArrowLeft')dx=-1;
+        if(code==='KeyD'||code==='ArrowRight')dx=1;
+      }
+    }
+    drawRoom(now,dream.move(now,dt,dx));
+    frame=requestAnimationFrame(draw);
+    return;
+  }
   if (room==='box') {
     motorsport.draw(dt,dx,dy);
     frame=requestAnimationFrame(draw);
@@ -1107,6 +1142,7 @@ function draw(now) {
   }
   if (hollow.busy()) dx=dy=0;
   if (room==='empfang' && (landingStart===null || now-landingStart<500)) dx=dy=0;
+  if(crawlPose.active(room))dy=0;
   if (dx || dy) pointer = null;
   if (room==='recore' && pointer) eden.route(pointer);
   if ((room==='lieferhof' && snackVan.busy()) || (room==='eingang' && (now-kickStart<kickDuration || brickFlight)) || (room==='obstgarten' && gardenScene.busy())) {
@@ -1114,6 +1150,10 @@ function draw(now) {
     pointer=null;
   }
   if (pointer) {
+    if(crawlPose.active(room)){
+      pointer.x=crawlPose.limit(pointer.x);
+      pointer.y=crawlPose.floor;
+    }
     dx = pointer.x-player.x; dy = pointer.y-player.y;
     if (Math.hypot(dx,dy)<10) {
       if (pointer.face) player.face=pointer.face;
@@ -1125,17 +1165,18 @@ function draw(now) {
   const stunned = now < player.stunnedUntil;
   let walking = false;
   if ((dx || dy) && dt>0 && now > punchUntil && !stunned) {
-    const distance = dt*365;
+    const crawling=crawlPose.active(room);
+    const distance = dt*(crawling?400:365);
     const step = distance/Math.hypot(dx,dy);
     const startX=player.x, startY=player.y;
     if (Math.abs(dx)>0.1) player.face = Math.sign(dx);
-    const x = clamp(player.x+dx*step,30,1642);
+    const x = crawling?crawlPose.limit(player.x+dx*step):clamp(player.x+dx*step,30,1642);
     const y = clamp(player.y+dy*step,395,922);
     if (room==='recore') player.y=Math.max(player.y,eden.floor(x));
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
     // Slide along an obstacle without approaching the last few pixels forever.
-    if (pointer && player.y===startY && player.x!==startX) {
+    if (!crawling && pointer && player.y===startY && player.x!==startX) {
       const slide=clamp(startX+clamp(dx,-distance,distance),30,1642);
       if (accessible(slide,startY)) player.x=slide;
     } else if (pointer && player.x===startX && player.y!==startY) {
@@ -1143,6 +1184,7 @@ function draw(now) {
       if (accessible(startX,slide)) player.y=slide;
     }
     walking = player.x!==startX || player.y!==startY;
+    if(crawling) crawlPose.advance(Math.hypot(player.x-startX,player.y-startY));
     if (!walking) pointer=null;
     const exit = rooms[room].exits.find(e => exitAvailable(e) && e.reached(player.x,player.y));
     if (exit) { location.hash=exit.to; return; }

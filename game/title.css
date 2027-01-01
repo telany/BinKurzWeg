@@ -156,6 +156,19 @@ body:has(#market:not([hidden])) { align-items:center; padding:0 }
 input { accent-color: #ff5597; width: 1.2em; height: 1.2em }
 dialog { width: min(24rem, 94vw); padding: clamp(.85rem, 4vw, 1.4rem) }
 dialog h1 { font-size: clamp(1.35rem, 7vw, 2rem) }
+#dream-over {
+  width:min(28rem,92vw); text-align:center; color:#e4faff;
+  padding:clamp(1rem,4vw,2.1rem); border:1px solid #8ce2f48c;
+  background:radial-gradient(ellipse at top,#234965,#0a1c36 65%,#071226);
+  box-shadow:0 0 70px #49b4db42,inset 0 0 28px #60e1ff12;
+}
+#dream-over::backdrop { background:#020817a8; backdrop-filter:blur(4px) }
+#dream-over div { color:#ffe49e; font-size:1.55rem; text-shadow:0 0 14px #ffcd55 }
+#dream-over h2 { font:normal 1.9rem Georgia,serif; margin:.6em 0 }
+#dream-over p { line-height:1.5; color:#c0d8e9; margin-bottom:1.5rem }
+#dream-over button { width:100%; padding:.8rem; border-radius:.7rem; font-size:1rem; background:#ffe3a3 }
+#dream-over #dream-lake { background:#173652; color:#e4faff; border:1px solid #50829d }
+#dream-over button:is(:hover,:focus-visible) { outline:2px solid #affaff; outline-offset:3px }
 .volume { display: grid; grid-template-columns: 1fr auto; margin-bottom: .6rem }
 .volume output { font-variant-numeric: tabular-nums; color: #ff91bb }
 .volume input { grid-column: 1 / -1; width: 100%; height: 2.5rem; margin: 0; cursor: pointer }

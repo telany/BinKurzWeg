@@ -86,8 +86,8 @@ const rooms = {
     name:'Box', art:'pit', start:[0,0,1], entries:{}, exits:[],
   },
   traum: {
-    name:'Seastians Traum', art:'dream', start:[550,738,1], entries:{},
-    exits:[{x:215,y:735,arrow:'←',to:'wald',reached:x=>x<185}],
+    name:'Seastians Traum', art:'dream', start:[375,566,1], entries:{},
+    exits:[{x:185,y:410,arrow:'←',to:'wald',reached:x=>x<=180}],
   },
   wald: {
     name:'Hanks Wald', art:'forest', start:[1080,818,-1], entries:{traum:[760,786,1]},
@@ -111,6 +111,17 @@ function canPunch() {
 }
 
 function prepareRoom(from) {
+  if(from==='telefon')effects.get('droggelbecher')?.pause();
+  if(room==='telefon')getClip('droggelbecher','voice');
+  anstalt.prepareFlush(from);
+  if(from==='badflur'){
+    effects.get('drip-1')?.pause();
+    effects.get('drip-2')?.pause();
+  }
+  if(room==='badflur'){
+    getClip('drip-1');
+    getClip('drip-2');
+  }
   if (room==='recore') eden.enter();
   babyClip?.pause();
   const forest = room === 'wald';
@@ -162,7 +173,8 @@ function prepareRoom(from) {
   else if (room==='zimmer1') help.insertAdjacentHTML('beforeend',' · Shy, Suka oder Wecker anklicken · <kbd>E</kbd> in der Nähe');
   else if (anstalt.has(room)) help.insertAdjacentHTML('beforeend',' · Ziel anklicken oder <kbd>E</kbd> am Durchgang');
   if (room==='traum') {
-    help.textContent='Zum Licht am Wasser · Links zurück zu Hank';
+    help.textContent='A/D laufen · Leertaste 2× springen · S gleiten · Shift Lichtsprung · F Lichtwelle · M reisen';
+    canvas.setAttribute('aria-label','Glühwürmchensee. '+help.textContent+'. E für das Licht oder links am Baum zurück zu Hank.');
     dream.enter();
   }
   if (forest) help.textContent='H · Mit Hank reden';
@@ -182,7 +194,6 @@ function prepareRoom(from) {
 
 function accessible(x,y) {
   if (room==='recore') return x>=75 && x<=1570 && y>=eden.floor(x) && y<=900;
-  if (room==='traum') return y>=716 && y<=755;
   if(room==='gasse')return streetCrew.accessible(x,y);
   if(room==='wohnzimmer')return livingRoom.accessible(x,y);
   if(room==='lieferhof')return y>=(x>470&&x<1195?625:525);
@@ -190,6 +201,7 @@ function accessible(x,y) {
   if (room==='wurst') return y>=769;
   if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
   if (room==='eingang') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
+  if (crawlPose.active(room)) return y===crawlPose.floor;
   if (anstalt.has(room)) return y>=790;
   if (room==='empfang') return y>=(x>318 && x<1080?800:765);
   if (room==='einbruch') return y>=755 && x<1575;
@@ -213,11 +225,18 @@ function drawForeground() {
   // Repaint just the parts of the original illustration in front of Tanya.
   ctx.save();
   const mask = new Path2D(
-    'M750 548 L757 494 Q762 470 881 457 L884 438 L907 430 L927 402 ' +
-    'L905 368 L942 339 L917 297 L937 277 Q1012 288 993 366 L974 432 ' +
-    'L996 447 L998 461 Q1110 462 1140 487 L1147 542 L1070 563 L855 565 Z ' +
+    // Basin, pedestal, sausage and water jet share one outer silhouette.
+    'M750 548 L757 506 Q740 481 880 463 Q870 444 899 445 L933 443 L935 430 ' +
+    'L920 426 Q920 449 903 441 Q897 435 904 429 Q887 431 897 417 L913 414 ' +
+    'Q908 396 930 379 Q883 357 944 343 L933 317 Q926 305 936 299 ' +
+    'Q916 294 929 284 L938 286 Q951 268 954 291 Q995 294 1003 344 ' +
+    'Q1055 352 1014 376 Q1017 391 998 390 L995 400 ' +
+    'Q1056 408 1061 467 Q1159 476 1139 510 L1147 542 L1070 563 L855 565 ' +
+    'L750 548 Z M946 354 L945 371 L928 361 Z M1004 355 L1018 357 L1003 370 Z ' +
+    'M989 409 Q984 420 968 425 L969 444 Q1005 442 996 463 L1049 466 ' +
+    'Q1042 420 989 409 Z ' +
     'M0 394 L302 389 Q372 423 350 460 L341 479 L341 530 L0 531 Z');
-  ctx.clip(mask);
+  ctx.clip(mask,'evenodd');
   ctx.drawImage(backdrop,0,0,1672,941);
   ctx.restore();
 }
@@ -1810,8 +1829,8 @@ function drawRoom(now,walking) {
     if (!gardenScene.busy()) drawExits();
     return;
   }
-  ctx.drawImage(bg,0,0,1672,941);
   if (room==='traum') { dream.draw(now,pose,walking); return; }
+  ctx.drawImage(bg,0,0,1672,941);
   drawDandelions();
   const {x,y,face}=player;
   if (room==='wald') {

@@ -5,7 +5,7 @@ const chapters=(()=>{
   const list=[
     {title:'Thank God you’re here',tag:'Ein Schlag genügt. Fast.',art:'kapitel-0.webp',
       scenes:['markt','rathaus','kruste','wurst','lieferhof','gasse','wohnzimmer','obstgarten']},
-    {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'coo'},
+    {title:'PRIM',tag:'Der Wald hält den Atem an.',art:'kapitel-1.webp',scenes:['wald'],sound:'prim-forest'},
     {title:'Edna',tag:'Den Schlüssel haben wir. Und jetzt?',art:'kapitel-2-telany.webp',scenes:['einbruch','eingang','empfang',...anstalt.ids],sound:'rustle'},
     {title:'Battlefield V',tag:'Provence · Unternehmen Ackergold',art:'kapitel-3.webp',scenes:['provence','kirchplatz','hafen'],sound:'horn'},
     {title:'Telany Motorsport',tag:'Wer später bremst, fährt länger schnell.',art:'kapitel-4.webp',scenes:['box'],sound:'engine'},
@@ -258,7 +258,6 @@ const chapters=(()=>{
     else if(!e.repeat&&['Enter','Space'].includes(e.code))finish(true);
   },true);
   function needsIntro(from,to){
-    if(from==='traum'&&to==='wald')return false;
     if(to==='hafen')return false;
     if(from==='box' && to==='lieferhof')return false;
     return find(from)!==find(to);

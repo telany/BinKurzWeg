@@ -13,23 +13,25 @@ const roomDoors=(()=>{
     lager:[[green,20,71,51,59,184,181]],
     werkstatt:[[steel,19,73,60,60,188,188],[steel,352,406,59,59,188,188]],
     wartung:[[steel,8,52,55,61,196,193],[steel,369,407,68,59,190,192]],
-    badflur:[[green,87,129,70,77,184,176],[clinic,287,335,77,68,176,184]],
     partybad:[[green,26,68,66,72,178,177]],
-    schlafsaal:[[steel,358,403,55,55,191,191]],
-    telefon:[[oak,108,155,69,75,192,192],[green,351,402,76,61,193,194]],
     fernsehen:[[oak,15,56,59,66,188,181]],
     spielrunde:[[green,12,52,45,53,179,174]],
-    zelt:[[oak,25,66,62,69,191,187]],
-    bar:[[green,21,68,54,59,192,190]],
     malzimmer:[[green,26,73,53,59,197,192]],
     wache:[[steel,346,395,52,40,179,190]],
-    waschraum:[[green,26,69,50,59,190,187],[steel,343,396,59,46,186,190]],
-    zellenflur:[[clinic,74,114,105,114,198,195],[oak,302,344,112,104,197,197]],
-    gedenken:[[oak,25,68,74,82,199,196]],
     personal:[[green,360,400,100,95,194,194]],
   };
   // Open sightlines: target, crop in the target painting, opening in this scene.
   const views={
+    telefon:[['badflur',171,15,86,219,23,71,66,74,193,192],
+             ['waesche',229,5,96,228,356,401,75,64,191,193]],
+    fernsehen:[['spielrunde',152,8,105,225,358,403,73,58,172,184]],
+    // Keep the painted half-open leaves. Trace their hinges and lower edges in scene pixels.
+    badflur:[
+      ['patienten',151,7,97,228,16,59,63,70,187,181],
+      ['bad',205,8,90,225,89,127,73,77,179,176,[356,294,507,308,507,702,360,714,422,682,422,335]],
+      ['schlafsaal',250,8,95,225,291,333.5,76,71,176,179,[1166,306,1334,285,1334,718,1169,705,1223,680,1222,340]],
+      ['telefon',205,3,106,232,362,403.5,70,64,181,186],
+    ],
     westflur:[['galerie',159,10,109,225,357,402,87,76,194,196]],
     galerie:[['hinterflur',133,10,100,225,281,315,94,86,184,184]],
     hinterflur:[['galerie',162,9,102,226,11,57,68,80,196,190],
@@ -37,15 +39,18 @@ const roomDoors=(()=>{
     ostflur:[['treppenhaus',147,49,85,185,102,139,96,98,189,190]],
     kellerflur:[['treppenhaus',148,41,95,193,17,54,85,91,188,186]],
     kammer:[['zellenflur',112,14,106,221,24,71,74,78,183,181]],
-    schacht:[['direktor',272,25,96,210,46,80,89,101,187,182],
-             ['gummizelle',144,6,94,228,335,375,103,92,182,188]],
   };
   let cachedRoom,layer;
-  function paintView(paint,image,[,sx,sy,sw,sh,l,r,tl,tr,bl,br]){
+  function paintView(paint,image,[,sx,sy,sw,sh,l,r,tl,tr,bl,br,outline]){
     paint.save();
     paint.scale(4,4);
     paint.beginPath();
-    paint.moveTo(l,tl);paint.lineTo(r,tr);paint.lineTo(r,br);paint.lineTo(l,bl);
+    if(outline){
+      paint.moveTo(outline[0]/4,outline[1]/4);
+      for(let i=2;i<outline.length;i+=2)paint.lineTo(outline[i]/4,outline[i+1]/4);
+    }else{
+      paint.moveTo(l,tl);paint.lineTo(r,tr);paint.lineTo(r,br);paint.lineTo(l,bl);
+    }
     paint.closePath();paint.clip();
     const top=Math.min(tl,tr),height=Math.max(bl,br)-top;
     paint.drawImage(image,sx*4,sy*4,sw*4,sh*4,l,top,r-l,height);
@@ -56,8 +61,13 @@ const roomDoors=(()=>{
     paint.strokeStyle='#1f1618';paint.lineWidth=2;paint.stroke();
     paint.restore();
   }
-  function draw(id,bg){
-    if(!leaves[id]&&!views[id]){
+  function draw(id,bg,exits){
+    if(id==='zellenflur'){
+      // Frame the single level at the same door height as the adjoining rooms.
+      ctx.drawImage(bg,0,135,1672,806,0,0,1672,941);
+      return true;
+    }
+    if(id!=='gedenken'&&id!=='isolation'&&!leaves[id]&&!views[id]){
       ctx.drawImage(bg,0,0,1672,941);
       return true;
     }
@@ -65,11 +75,33 @@ const roomDoors=(()=>{
       const sheet=picture('zimmertueren.webp');
       const windows=views[id]||[];
       const scenes=windows.map(([to])=>picture(rooms[to].art));
+      const cell=id==='isolation'?picture(rooms.gummizelle.art):null;
+      const treatment=id==='gedenken'?picture(rooms.behandlung.art):null;
+      if(treatment&&!treatment.complete)return false;
+      if(cell&&!cell.complete)return false;
       if(!sheet.complete||scenes.some(img=>!img.complete))return false;
       layer??=document.createElement('canvas');
       layer.width=1672;layer.height=941;
       const paint=layer.getContext('2d');
       paint.drawImage(bg,0,0,1672,941);
+      if(treatment?.naturalWidth){
+        // Reverse the treatment room's right door and follow both lintels.
+        const panel=document.createElement('canvas');
+        panel.width=156;panel.height=555;
+        const door=panel.getContext('2d');
+        for(let y=0;y<555;y++){
+          const shift=19*y/555;
+          door.drawImage(treatment,1427+shift,198+y,175,1,0,y,156,1);
+        }
+        for(let x=0;x<156;x++){
+          const u=x/156,top=Math.round(299+27*u);
+          paint.drawImage(panel,155-x,4+45*u,1,542-64*u,101+x,top,1,789-top);
+        }
+      }
+      if(cell?.naturalWidth){
+        const x=exits.find(d=>d.to==='schacht').foot;
+        paint.drawImage(cell,164,376,146,90,x-82,569,164,101);
+      }
       const width=sheet.naturalWidth/4;
       const doors=width?leaves[id]||[]:[];
       for(const [type,l,r,tl,tr,bl,br] of doors){
@@ -86,6 +118,12 @@ const roomDoors=(()=>{
         if(img.naturalWidth)paintView(paint,img,windows[i]);
         pictures.delete(rooms[windows[i][0]].art);
       });
+      if(id==='badflur'){
+        // Replace the frozen drips with neighbouring tiles and undisturbed water.
+        paint.drawImage(bg,868,602,8,91,881,602,8,91);
+        paint.drawImage(bg,847,682,24,12,873,682,24,12);
+        paint.drawImage(bg,864,704,40,8,864,694,40,8);
+      }
       cachedRoom=id;
     }
     ctx.drawImage(layer,0,0);
@@ -93,8 +131,9 @@ const roomDoors=(()=>{
   }
   function prepare(id){
     if(id===cachedRoom)return;
+    if(id==='gedenken')picture(rooms.behandlung.art);
     if(leaves[id]||views[id])picture('zimmertueren.webp');
     for(const [to] of views[id]||[])picture(rooms[to].art);
   }
-  return {draw,prepare};
+  return {draw,prepare,background:id=>cachedRoom===id?layer:null};
 })();

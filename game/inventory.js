@@ -1,7 +1,7 @@
 const inventory = (() => {
   const catalog = {
     townKey: {
-      name:'Rathausschlüssel', description:'Vom Bürgermeister persönlich. In zwanzig Raten.',
+      name:'Rathausschlüssel', description:'Vom Bürgermeister persönlich. In fünfzehn Raten.',
       icon:'<path stroke="#b87726" stroke-width="8" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path stroke="#ffda68" stroke-width="4" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path fill="#95c844" d="M5 18Q0 5 11 6Q19-2 23 9Q32 14 23 23Q12 30 5 18Z"/><circle cx="15" cy="15" r="5" fill="#ffe17a"/>',
     },
     driveBelt: {

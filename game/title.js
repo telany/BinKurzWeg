@@ -50,8 +50,9 @@ const gameAudio = {
 
 // Relative to the unchanged slap. Trim longer and sharper reactions more.
 const effectDb = {
+  'duct-plush': -12, 'duct-creak': -6, 'duct-cloth': -1, 'duct-vent': -2,
   'provence-intro': -10.46, spitfires: -10.46, 'french-fog': -10.46, triumph: -10.46,
-  rise: -26, 'market-music': -5, prim: -17, 'nadel-und-faden': -15.6,
+  rise: -26, 'market-music': -5, prim: -17, 'nadel-und-faden': -15.6, 'dream-lake': -9,
   'shop-bell': -11,
   // Keep the seated man's replies around -23 LUFS, just below the market voices.
   'sessel-1': -4, 'sessel-2': -3, 'sessel-3': -3, 'sessel-4': -2.5,
@@ -126,7 +127,7 @@ const provenceMusic=(()=>{
   return {play,sync,victory};
 })();
 
-let marketMusic, titleMusic, forestMusic, ednaMusic;
+let marketMusic, titleMusic, forestMusic, ednaMusic, dreamMusic;
 const marketLevel = {level:1};
 const forestLevel = {level:1};
 function softenForestMusic(talking) {
@@ -139,14 +140,17 @@ function syncMusic() {
   const playing=!document.hidden && navigator.userActivation?.hasBeenActive!==false;
   const market=playing && canPunch();
   const forest=playing && room==='wald';
-  const edna=playing && chapters.ednaRoom(room);
+  const dreaming=playing && room==='traum';
+  const edna=playing && chapters.ednaRoom(room) && !partyRadio.active();
   if (!title) titleMusic?.pause();
   if (!market) marketMusic?.pause();
   if (!forest) forestMusic?.pause();
+  if (!dreaming) dreamMusic?.pause();
   if (!edna) ednaMusic?.pause();
-  if (!title && !market && !forest && !edna) return;
+  if (!title && !market && !forest && !edna && !dreaming) return;
 
   const clip=forest ? (forestMusic ??= effect('prim','music',forestLevel))
+                   : dreaming ? (dreamMusic ??= effect('dream-lake','music'))
                    : edna ? (ednaMusic ??= effect('nadel-und-faden','music'))
                    : title ? (titleMusic ??= effect('rise','music'))
                    : (marketMusic ??= effect('market-music','music',marketLevel));
