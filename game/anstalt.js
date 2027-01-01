@@ -456,9 +456,9 @@ const anstalt=(()=>{
     {left:1266,top:493,right:1354,bottom:592,line:'Zweilagig. Hier muss die Privatstation sein.'}
   ];
   const boardKeys=[
-    {id:'cellKey',used:()=>inventory.cellsUnlocked(),x:1083,y:308,sx:0,angle:-.09,
+    {id:'cellKey',used:()=>inventory.cellsUnlocked(),x:1062,y:254,sx:0,angle:-.09,
       line:'„Zellenflur“. Gut, dass hier alles streng geheim ist.'},
-    {id:'isolationKey',used:()=>inventory.isolationUnlocked(),x:947,y:314,sx:192,angle:.07,
+    {id:'isolationKey',used:()=>inventory.isolationUnlocked(),x:974,y:259,sx:192,angle:.07,
       line:'„Isolierzimmer“. Für den Fall, dass ich mal meine Ruhe brauche.'}
   ];
   const onBoard=key=>!key.used()&&!inventory.has(key.id);
@@ -468,17 +468,21 @@ const anstalt=(()=>{
     inventory.add(key.id);
     courtyardSay('Tanya: '+key.line);
   }
-  function drawKeys(bg){
+  function drawKeys(){
+    const board=picture('schluesselbrett.webp');
+    if(!board.naturalWidth)return;
+    ctx.save();
+    ctx.transform(1,-.059,.012,1,906,203);
+    ctx.drawImage(board,0,0,224,186);
+    ctx.restore();
     const sheet=picture('wachschluessel.webp');
     for(const key of boardKeys){
       const {x,y,sx,angle}=key;
-      // Remove the painted tag below each peg, leaving a bare hook after pickup.
-      ctx.drawImage(bg,993,y+10,10,34,x-12,y+10,24,34);
       if(!onBoard(key)||!sheet.naturalWidth)continue;
       ctx.save();
-      ctx.translate(x,y+5);ctx.rotate(angle);
+      ctx.translate(x,y+6);ctx.rotate(angle);
       ctx.shadowColor='#1b0c09da';ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;ctx.shadowBlur=2;
-      ctx.drawImage(sheet,sx,0,192,384,-20,-16,40,80);
+      ctx.drawImage(sheet,sx,0,192,384,-26,-21,52,104);
       ctx.restore();
     }
   }
@@ -582,7 +586,27 @@ const anstalt=(()=>{
   const grilleRemarks=[
     {left:673,top:533,right:1048,bottom:754,line:'So viele Rippen und nicht mal ein Bauchnabel.'}
   ];
-  const remarksByRoom={gitter:grilleRemarks,wache:guardRemarks,bad:bathRemarks,badflur:hallRemarks,wachwc:staffRemarks};
+  const cartRemarks=[
+    {left:846,top:470,right:902,bottom:541,lines:[
+      'Wenn da Kekse drin sind, verzeih ich ihnen den Stuhl.',
+      '„Steril“. Also wieder nur Watte.']},
+    {left:903,top:487,right:932,bottom:523,lines:[
+      'Dreimal täglich schütteln. Die Flasche oder mich?',
+      'Braunes Glas. Damit man die Nebenwirkungen nicht sieht.']},
+    {left:914,top:524,right:974,bottom:541,lines:[
+      'Da leg ich nachher meine guten Vorsätze rein.',
+      'Ein Aschenbecher für Nichtraucher. Schön sauber.']},
+    {left:941,top:475,right:1009,bottom:523,lines:[
+      'Vier Schnäpse. Und keiner traut sich anzustoßen.',
+      'Telany, die Blumenvasen sind eingelaufen.']},
+    {left:839,top:602,right:919,bottom:637,lines:[
+      'Die Salatschüssel kenn ich aus der Kantine.',
+      'Da ist mein Spiegelbild drin. Es will auch raus.']},
+    {left:920,top:593,right:1006,bottom:638,lines:[
+      'Ich werf das Handtuch. Die anderen zwei behalt ich.',
+      'So ordentlich gefaltet. Die waren noch nie bei mir.']}
+  ];
+  const remarksByRoom={behandlung:cartRemarks,gitter:grilleRemarks,wache:guardRemarks,bad:bathRemarks,badflur:hallRemarks,wachwc:staffRemarks};
   function flush(){
     const now=performance.now();
     if(now-flushedAt>=5000){
@@ -600,7 +624,7 @@ const anstalt=(()=>{
       return approach(stand,843,inspectChair,36);
     }
     if(room==='wache'){
-      const key=boardKeys.find(k=>onBoard(k)&&Math.abs(x-k.x)<25&&y>=k.y-14&&y<=k.y+72);
+      const key=boardKeys.find(k=>onBoard(k)&&Math.abs(x-k.x)<28&&y>=k.y-14&&y<=k.y+95);
       if(key)return probe || approach(953,843,()=>takeKey(key),36);
     }
     if(room==='wache'&&cabinet.hit(x,y))return probe || approach(1055,843,cabinet.use,45);
@@ -612,7 +636,7 @@ const anstalt=(()=>{
         const center=(prop.left+prop.right)/2;
         return probe || approach(prop.stand??center,843,()=>{
           player.face=player.x>center ? -1 : 1;
-          courtyardSay('Tanya: '+prop.line);
+          courtyardSay('Tanya: '+(prop.lines?nextLine(prop):prop.line));
         },105);
       }
       if(room==='bad'&&!inventory.has('rubberDuck')&&x>=761&&x<=847&&y>=456&&y<=530)
@@ -969,7 +993,7 @@ const anstalt=(()=>{
     if(room==='gummizelle'&&cellVisit.draw(now,bg,walking))return;
     if(room==='zimmer1')roommates.draw(now,bg,walking);
     if(room==='behandlung'){drawFilm();drawMachine(now);}
-    if(room==='wache'){deskFan.draw(now);cabinet.draw(now,bg);drawKeys(bg);}
+    if(room==='wache'){deskFan.draw(now);cabinet.draw(now,bg);drawKeys();}
     if(room==='gitter')drawGate(now);
     if(room==='badflur')drawBathroomHall(now);
     if(room==='bad')drawBath(now,bg);
