@@ -9,8 +9,6 @@ const roomDoors=(()=>{
     kueche:[[oak,374,408,61,51,185,192]],
     hinterflur:[[green,293,330,84,82,188,188]],
     kellerflur:[[green,99,149,91,91,184,184],[steel,273,319,90,90,183,183],[oak,361,403,91,85,184,189]],
-    waschkueche:[[green,364,408,69,57,189,193]],
-    lager:[[green,20,71,51,59,184,181]],
     werkstatt:[[steel,19,73,60,60,188,188],[steel,352,406,59,59,188,188]],
     wartung:[[steel,8,52,55,61,196,193],[steel,369,407,68,59,190,192]],
     partybad:[[green,25.5,68.25,65.5,70.75,177,175.25]],
@@ -21,6 +19,10 @@ const roomDoors=(()=>{
   };
   // Open sightlines: target, crop in the target painting, opening in this scene.
   const views={
+    lift:[['hinterflur',131,8,98,220,29,71.25,95.5,99,194.5,194.5],
+          ['waschkueche',159,6,104,224,107.5,150.5,102,105.5,194,194]],
+    waschkueche:[['lift',208,13,91,221,364.5,408.5,66,58,188.5,191.75,
+      [1458,264,1627,232,1634,767,1462,754]]],
     // The security gate belongs one room further along, at the cells.
     station:[['gitter',24,65,39,122,297,341.5,68,64,172,174]],
     telefon:[['badflur',171,15,86,219,23,71,66,74,193,192],

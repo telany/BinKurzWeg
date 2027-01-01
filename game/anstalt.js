@@ -26,8 +26,7 @@ const anstalt=(()=>{
   });
   floor(0,{
     kellerflur:['Kellerflur','waschkueche heizung archiv'],
-    waschkueche:['Waschküche','lager'],
-    lager:['Wäschelager','lift'],
+    waschkueche:['Waschküche','lift'],
     heizung:['Heizungsraum','werkstatt kamin'],
     werkstatt:['Werkstatt','wartung'],
     wartung:['Wartungsraum','kanal'],
@@ -81,12 +80,11 @@ const anstalt=(()=>{
     veranda:['Veranda','zen'],
     zen:['Zen-Garten','brunnen'],
     brunnen:['Alter Brunnen','hof'],
-    hof:['Hinterhof','garagenhof'],
-    garagenhof:['Garagenhof','garage mauer'],
-    mauer:['Garten an der Mauer','pavillon'],
+    hof:['Hinterhof','garage'],
+    mauer:['Garten an der Mauer','garage pavillon'],
     pavillon:['Pavillon'],
     zufahrt:['Zufahrtsweg','parkplatz haupttor'],
-    parkplatz:['Parkplatz','garagenhof'],
+    parkplatz:['Parkplatz','garage'],
     haupttor:['Haupttor','turmtreppe']
   });
   floor(6,{
@@ -117,12 +115,12 @@ const anstalt=(()=>{
     galerie:[133,466,1520,1180,855],therapie:[138],
     ostflur:[481,167,1513,1192],speisesaal:[116,1553],kueche:[148,431,1547],
     vorrat:[178],hinterflur:[137,421,1248,1537],pforte:[163,1495],
-    kellerflur:[144,498,1186,1522],waschkueche:[143,1538],lager:[178,1474],
+    kellerflur:[144,498,1186,1522],waschkueche:[143,1545],
     heizung:[188,488,1505],werkstatt:[182,1515],wartung:[126,1543],
     station:[146,438,1275,1532],patienten:[145,427,1266,1530],zimmer1:[211],
     zimmer2:[190],badflur:[152,429,1242,1510],bad:[166,1490],
     partybad:[188],schlafsaal:[155],waesche:[173,491],
-    lift:[204,516,1496],telefon:[197,530,1504],fernsehen:[134,387,1518],
+    lift:[201,517,1452],telefon:[197,530,1504],fernsehen:[134,387,1518],
     spielrunde:[128],zelt:[179],
     malzimmer:[197],gitter:[175,473,1484],wache:[192,1485],
     wachwc:[204],zellenflur:[146,413,690,1000,1276,1529],isolation:[246,651],
@@ -132,9 +130,9 @@ const anstalt=(()=>{
     schacht:[265,834,1405],gummizelle:[1454,238],kammer:[180,1498],
     turmflur:[451,171,1204,1495],uhrturm:[209],gartenweg:[197,501,1159,1490],
     rosen:[150,472,1487],veranda:[129,420,1507],zen:[169,1466],
-    brunnen:[223,546,1491],hof:[160,446,1500],garagenhof:[140,507,1245,1519],
+    brunnen:[223,546,1491],hof:[160,446,1500],
     mauer:[169,522,1493],pavillon:[146],zufahrt:[153,464,1480],
-    parkplatz:[157,1500],haupttor:[191,1467],garage:[205],
+    parkplatz:[157,1500],haupttor:[191,1467],garage:[161,500,1474],
     gewaechshaus:[241],turmtreppe:[174,1488],wachstube:[140],
     kamin:[172,1480],dach:[165,609,1477],kuppel:[169,1499],
     archiv:[143,1522],tunnel:[184,1491],kanal:[176,835,1493],
@@ -146,6 +144,17 @@ const anstalt=(()=>{
       const [foot,cx,cy,left,top,right,bottom]=id==='treppenhaus'?stairs[door.to]:
         [x,Math.max(145,Math.min(1527,x)),plan[id].level===5?308:162,x-128,190,x+128,762];
       Object.assign(door,{foot,cx,cy,left,top,right,bottom,vent:id==='schacht'||door.to==='schacht'});
+      if(id==='garage'){
+        const [left,top,right,bottom]={
+          hof:[35,205,296,626],mauer:[430,307,570,582],parkplatz:[1285,211,1652,612]
+        }[door.to];
+        Object.assign(door,{left,top,right,bottom,cy:door.to==='mauer'?249:157});
+      }
+      if(id==='hof'&&door.to==='garage')Object.assign(door,{left:1370,top:407,right:1659,bottom:730});
+      if(id==='lift'){
+        const cabin=door.to==='waesche';
+        Object.assign(door,{left:x-111,right:x+(cabin?150:111),top:cabin?276:door.to==='hinterflur'?355:386,bottom:785});
+      }
       if(id==='wachwc')Object.assign(door,{left:80,right:316,top:202,bottom:800});
       if(id==='partybad')Object.assign(door,{left:84,right:292,top:238,bottom:716});
       if(id==='zellenflur'){
@@ -173,6 +182,7 @@ const anstalt=(()=>{
     rooms[id]={name,entries,start:[id==='treppenhaus'?815:doors[0].foot,852,1],exits:[]};
     rooms[id].art=id==='treppenhaus'?id:id+'.webp';
   }
+  rooms.lift.start=[810,843,-1];
   rooms.kammer.start=rooms.kammer.entries.zellenflur=[395,843,1];
   rooms.zelt.start=rooms.zelt.entries.telefon=[410,843,1];
   rooms.gedenken.start=rooms.gedenken.entries.behandlung=[311,843,1];
@@ -609,7 +619,104 @@ const anstalt=(()=>{
       'Ich werf das Handtuch. Die anderen zwei behalt ich.',
       'So ordentlich gefaltet. Die waren noch nie bei mir.']}
   ];
-  const remarksByRoom={behandlung:cartRemarks,gitter:grilleRemarks,wache:guardRemarks,bad:bathRemarks,badflur:hallRemarks,wachwc:staffRemarks};
+  const phoneNotes=[
+    {left:881,top:302,right:942,bottom:400,lines:[
+      '„Suche Fluchthelfer.“ Endlich mal ein Stellenangebot für mich.',
+      '„Ausbruch am Freitag.“ Mist. Da hab ich schon frei.']},
+    {left:943,top:365,right:983,bottom:435,lines:[
+      '„Selbsthilfegruppe für Unentschlossene. Vielleicht Dienstag.“',
+      '„Treffen der Anonymen.“ Darunter eine Namensliste.']},
+    {left:866,top:405,right:923,bottom:450,lines:[
+      '„Bitte abreißen.“ Hat sich wohl jemand nicht ganz getraut.',
+      '„Vermisst: zweite Hälfte dieses Zettels.“']},
+    {left:1154,top:345,right:1218,bottom:459,lines:[
+      '„Tausche Fensterplatz gegen Fenstergriff.“',
+      '„Biete Einzelzimmer. Tür nur von außen zu öffnen.“']}
+  ];
+  let busyTone;
+  function stopBusyTone(){
+    busyTone?.stop();
+    busyTone=null;
+  }
+  function listenToPhone(){
+    player.face=player.x>1012?-1:1;
+    speech.until=0;
+    stopBusyTone();
+    if(!soundSlider.valueAsNumber)return;
+    const bus=gameAudio.sound(),ac=bus.context;
+    ac.resume();
+    const tone=ac.createOscillator(),gain=ac.createGain();
+    tone.frequency.value=425;
+    tone.connect(gain).connect(bus);
+    const start=ac.currentTime;
+    for(let i=0;i<3;i++){
+      const t=start+i*.96;
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.052,t+.01);
+      gain.gain.setValueAtTime(.052,t+.47);
+      gain.gain.linearRampToValueAtTime(0,t+.48);
+    }
+    busyTone=tone;
+    tone.onended=()=>{
+      tone.disconnect();gain.disconnect();
+      if(busyTone===tone)busyTone=null;
+    };
+    tone.start(start);tone.stop(start+2.4);
+  }
+﻿  const binNotes=[
+    {left:678,top:563,right:818,bottom:736,stand:625,lines:[
+      '„Restmüll“. Ach, hier kommen die guten Vorsätze hin.',
+      'Ich klopf lieber erst. Die Wohnung nebenan ist ja auch belegt.']},
+    {left:819,top:507,right:960,bottom:736,stand:746,lines:[
+      'Einzimmerwohnung mit Dachterrasse. Schon vermietet.',
+      'Vorsicht. Der Deckel hat Personal.']},
+    {left:965,top:576,right:1094,bottom:737,stand:1170,lines:[
+      'Die Delle war schon drin, als ich kam.',
+      'Telany, da hat jemand versucht, den Müll von außen zu pressen.']}
+  ];
+  let meowedAt=-Infinity;
+  function annoyCat(){
+    player.face=player.x>900?-1:1;
+    speech.until=0;
+    meowedAt=performance.now();
+    if(soundSlider.valueAsNumber)playClip('hofkatze');
+  }
+  function takePebble(){
+    if(inventory.has('pebble'))return;
+    player.face=-1;
+    inventory.add('pebble');
+    courtyardSay('Tanya: Dich nenn ich Kiesbert.');
+  }
+  const pebblePatch=new Path2D('M1104 720L1110 710L1114 693L1139 690L1147 716L1146 723L1104 725Z');
+  function drawYard(now,bg){
+    if(inventory.has('pebble')){
+      ctx.save();
+      ctx.clip(pebblePatch);
+      ctx.drawImage(bg,1140,574,45,28,1103,690,45,28);
+      const shade=ctx.createLinearGradient(1105,692,1109,718);
+      shade.addColorStop(0,'#44203433');shade.addColorStop(1,'#29132aab');
+      ctx.fillStyle=shade;ctx.fillRect(1103,690,45,29);
+      ctx.drawImage(bg,1112,728,46,8,1103,718,46,8);
+      ctx.strokeStyle='#281628';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(1104,720);ctx.lineTo(1146,717);ctx.stroke();
+      ctx.restore();
+    }
+    const age=now-meowedAt;
+    const blink=Math.max(0,1-Math.abs(now%4650-2400)/135);
+    const squint=age>=0&&age<1100 ? .72*Math.sin(Math.PI*age/1100):0;
+    const shut=Math.max(blink,squint);
+    if(!shut)return;
+    ctx.save();
+    ctx.fillStyle='#dca482';ctx.strokeStyle='#1b1015';ctx.lineWidth=2;
+    for(const [x,side] of [[889,1],[914,-1]]){
+      ctx.save();ctx.translate(x,580);ctx.scale(side,1);
+      const lid=new Path2D('M-9 -1L9 1Q1 '+(19*shut)+' -9 -1Z');
+      ctx.fill(lid);ctx.stroke(lid);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  const remarksByRoom={hof:binNotes,telefon:phoneNotes,behandlung:cartRemarks,gitter:grilleRemarks,wache:guardRemarks,bad:bathRemarks,badflur:hallRemarks,wachwc:staffRemarks};
 ﻿  // Keep the walkable position intact while the cutscene moves her back to the seat.
   let bathroomStart=null,trickleStarted=false;
   const bathroomBusy=()=>bathroomStart!==null;
@@ -711,6 +818,14 @@ const anstalt=(()=>{
     }
     if(room==='wache'&&cabinet.hit(x,y))return probe || approach(1055,843,cabinet.use,45);
     if(room==='wache'&&deskFan.hit(x,y))return probe || approach(419,843,deskFan.toggle,45);
+    if(room==='telefon'&&x>=981&&x<=1042&&y>=599&&y<=721)
+      return probe || approach(player.x<1012?886:1138,843,listenToPhone,30);
+    if(room==='hof'){
+      if(x>=846&&x<=955&&y>=550&&y<=609)
+        return probe || approach(player.x<900?746:1054,843,annoyCat,30);
+      if(!inventory.has('pebble')&&x>=1102&&x<=1149&&y>=691&&y<=731)
+        return probe || approach(1232,843,takePebble,25);
+    }
     const remarks=remarksByRoom[room];
     if(remarks){
       const prop=remarks.find(r=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom);
@@ -757,6 +872,12 @@ const anstalt=(()=>{
   }
   let flushedAt=-Infinity;
   function prepareFlush(from){
+    if(from==='hof'){
+      effects.get('hofkatze')?.pause();
+      meowedAt=-Infinity;
+    }
+    if(room==='hof')getClip('hofkatze');
+    if(from==='telefon')stopBusyTone();
     if(from==='wache'){deskFan.reset();cabinet.reset();}
     if(from==='partybad'){
       sprayedAt=poppedAt=-Infinity;
@@ -1083,6 +1204,7 @@ const anstalt=(()=>{
     if(room==='bad')drawBath(now,bg);
     if(room==='partybad')drawBalloon(ctx,bg,now);
     if(toilets[room])drawFlush(now,bg);
+    if(room==='hof')drawYard(now,bg);
     if(room==='telefon')drawGuard(now);
     if(room==='zelt')drawKing(now);
     drawDandelions();

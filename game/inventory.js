@@ -17,6 +17,10 @@ const inventory = (() => {
       name:'Papierflieger', description:'Einfacher Flug ab Zimmer 101. Fensterplatz garantiert.',
       icon:'<g stroke="#362033" stroke-width="2.3" stroke-linejoin="round"><path fill="#fff3d4" d="M3 16L45 8L24 40L17 29Z"/><path fill="#c59f81" d="M17 29L45 8L14 38Z"/><path fill="#f3d9b0" d="M14 38L22 34L19 28Z"/><path fill="#fff8df" d="M19 28L45 8L24 40Z"/></g>',
     },
+    pebble: {
+      name:'Stein aus dem Hinterhof', description:'Kiesbert. Stubenrein und ausgesprochen verschwiegen.',
+      icon:'<path fill="#d78c75" stroke="#291828" stroke-width="3" d="M3 32Q8 14 21 10Q36 5 45 32Q44 40 14 39Q2 38 3 32Z"/><path fill="#835469" d="M5 32L12 20L20 31L24 28L32 36Q8 40 5 32Z"/><path stroke="#fdd098" stroke-width="3" fill="none" d="M16 17Q26 9 32 15"/><path stroke="#633945" stroke-width="3" d="M31 23l4 2M14 30l2 2"/>',
+    },
     rubberDuck: {
       name:'Quietscheentchen', description:'Einziger Zeuge meines Schaumbads. Hat versprochen, dichtzuhalten.',
       icon:'<g stroke="#362033" stroke-width="2.4" stroke-linejoin="round"><path fill="#ffcc39" d="M25 25C12 21 9 31 4 22Q1 40 22 41Q44 41 36 27L33 23A10 10 0 1 0 25 25Z"/><path fill="#f58933" d="M35 17L45 16Q44 23 35 21Z"/><path fill="#f4a529" d="M11 30Q22 26 27 32Q20 39 11 30Z"/></g><circle cx="31" cy="14" r="2.5" fill="#24172b"/>',

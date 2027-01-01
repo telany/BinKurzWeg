@@ -247,6 +247,8 @@ const settingsButton=document.querySelector('#settings');
 const resumeButton=document.querySelector('#resume');
 function roomName(id) {
   switch(id){
+    case 'garagenhof': return 'garage';
+    case 'lager': return 'waschkueche';
     case 'motorsport': return 'box';
     case 'stadt': return 'kirchplatz';
     case 'wursthausen': return 'markt';
