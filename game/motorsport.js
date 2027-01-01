@@ -20,6 +20,59 @@ const motorsport = (() => {
   let phase, step, time, message, position, speed, distance, cars, bumps, brakes, elapsed;
   let collision, motor, rivalSprites, brakeButton;
   let tanya;
+  const taunts=[
+    'P1 steht für „Probier’s noch mal“.','Deine Faust ist gerade Zweite geworden.',
+    'War das der Schlag oder die Einführungsrunde?','Bei dir hat sogar die Luft gewonnen.',
+    'Ich hab nicht mal den zweiten Fuß gebraucht.','Boxenstopp heißt nicht, dass du boxen sollst.',
+    'Schlag doch da hin, wo ich gleich nicht bin.','Soll ich kurz die Handbremse anziehen?',
+    'Mein Rückspiegel sagt, du bist gleich da.','Gurr mal, wer immer noch Erster ist!',
+    'Fotofinish! Warte, du bist gar nicht mit drauf.','Du hast da was getroffen. Eine Entscheidung.'
+  ];
+  let lines=[],lastLine,miss;
+  function quip(){
+    if(!lines.length){
+      lines=taunts.slice();
+      for(let i=lines.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [lines[i],lines[j]]=[lines[j],lines[i]];
+      }
+      if(lines.at(-1)===lastLine)lines.reverse();
+    }
+    lastLine=lines.pop();
+    say('Charlie',lastLine);
+    sfx('pigeon',1.08+Math.random()*.22);
+  }
+  function challenge(){
+    if(miss || tanya.path?.challenge)return;
+    if(step===3){
+      say('Charlie','Jetzt sitzt du im Auto. Das ist schon mal schneller.');
+      sfx('pigeon');return;
+    }
+    tanya.path={x:1320,y:873,challenge:true};
+  }
+  // Separate the far arm from the running pose at the sleeve.
+  const sleeve=new Path2D('M283 168 L292 172 L306 177 L329 177 L346 159 H389 V215 H275 L278 198 Z');
+  const stance=new Path2D('M0 0 H512 V512 H0 Z');
+  stance.addPath(sleeve);
+  function swing(age){
+    const punch=Math.sin(Math.PI*Math.min(1,Math.max(0,(age-.10)/.32)));
+    const windup=Math.sin(Math.PI*Math.min(1,age/.14));
+    const suit=picture('pit-tanya');
+    ctx.save();
+    ctx.translate(36*punch-9*windup,-4*punch);
+    ctx.translate(-242,-487);
+    ctx.save();
+    ctx.translate(271,189);ctx.rotate(.38*windup-.21*punch);ctx.scale(1.09+.22*punch,1);
+    ctx.translate(-278,-189);
+    ctx.beginPath();ctx.rect(275,168,108,44);ctx.clip();
+    ctx.drawImage(suit,512,0,512,512,0,0,512,512);
+    ctx.restore();
+    oval(279,189,10,14,'#211d26',.12,false);
+    ctx.clip(stance,'evenodd');
+    ctx.drawImage(suit,512,0,512,512,0,0,512,512);
+    ctx.restore();
+  }
+
   const pitArt=['gt23-garage','pit-tanya','pit-walk','charlie','gt23-ready'];
   link.onclick=()=>{
     if (room==='box' && phase!=='pit') {
@@ -42,9 +95,9 @@ const motorsport = (() => {
     link.querySelector('strong').textContent='Lieferhof';
     pitArt.forEach(name=>picture(name));
     picture('pit-radio');picture('podium');picture('gt23');picture('racer');picture('circuit');picture('press');
-    phase='pit';step=0;time=0;message=null;
+    phase='pit';step=0;time=0;message=miss=null;
     tanya={x:440,y:834,face:1,path:null,stride:0,kneel:0};
-    controls('Tipp','Zum Laufen klicken · Aufgabe anklicken oder E');
+    controls('Tipp','Zum Laufen klicken · Aufgabe anklicken oder E · Charlie anklicken oder in der Nähe Leertaste');
   }
   function stop() {
     motor?.stop();
@@ -127,6 +180,7 @@ const motorsport = (() => {
   }
   function action() {
     if (phase==='pit') {
+      if(step<3 && (tanya.x>=1220 || tanya.path?.challenge)){challenge();return;}
       if (step===3) setup();
       else say('Box 23',['Hol den Schlagschrauber links unten.','Jetzt die Radmuttern am Vorderrad festziehen.','Sag Lany, wer hier fährt.'][step]);
     } else if (phase==='setup') startRace(true);
@@ -241,9 +295,8 @@ const motorsport = (() => {
       else tanya.path={x:258,y:774,pickup:true};
       return false;
     }
-    if (x>1485 && y>325 && y<750) {
-      say('Tanya','Charlie hat P1. Wir fahren offenbar um Platz zwei.');
-      sfx('pigeon');
+    if (x>1485 && y>(miss?130:325) && y<750) {
+      challenge();
       return false;
     }
     if (step===3 && x>420 && x<1520 && y>309 && y<850) {
@@ -278,8 +331,12 @@ const motorsport = (() => {
     t.y=Math.max(floorAt(t.x),t.y+(y-t.y)*fraction);
     t.stride+=dist*fraction;
     if (fraction===1 || !dist) {
-      const {face,pickup}=t.path;
+      const {face,pickup,challenge}=t.path;
       t.path=null;
+      if(challenge){
+        t.face=1;miss={start:time,spoken:false};
+        return false;
+      }
       if (pickup) { t.face=-1; takeBelt(); return false; }
       if (face) {
         t.face=face;
@@ -303,6 +360,7 @@ const motorsport = (() => {
     ctx.translate(t.x,t.y);
     ctx.scale(scale*t.face,scale);
     oval(-12,-5,106,13,'#160d2880',0,false);
+    if(miss && time-miss.start<.43){swing(time-miss.start);ctx.restore();return;}
     const sx=pose%3*512,sy=pose<3?0:512;
     ctx.drawImage(picture(moving?'pit-walk':'pit-tanya'),sx,sy,512,512,sx-cx,sy-feet,512,512);
     ctx.restore();
@@ -311,9 +369,13 @@ const motorsport = (() => {
     const cycle=time%9, back=cycle>=4.5, beat=cycle%4.5;
     const progress=Math.min(1,beat/1.1);
     const x=back?1536+54*progress:1590-54*progress;
-    const frame=progress===1?0:[1,0,2,0][Math.floor(progress*8)%4];
+    const age=miss?time-miss.start:0;
+    const leap=Math.sin(Math.PI*Math.min(1,Math.max(0,(age-.014)/.65)));
+    const frame=leap>0?(age<.345?2:1):progress===1?0:[1,0,2,0][Math.floor(progress*8)%4];
     ctx.save();
     ctx.translate(x,539+(x-1560)*.05-Math.abs(Math.sin(progress*Math.PI*4))*4);
+    ctx.translate((1575-x)*leap,-225*leap);
+    ctx.rotate(.26*leap*Math.cos(age*7));
     ctx.scale(back?-1:1,1);
     const offset=[322,360,301][frame];
     ctx.drawImage(picture('charlie'),frame*724,0,724,724,-offset*.25,-175,181,181);
@@ -393,7 +455,12 @@ const motorsport = (() => {
     ctx.restore();
   }
   function drawPit(dt,dx,dy) {
-    const moving=step<3 && walk(dt,dx,dy);
+    if(miss){
+      const age=time-miss.start;
+      if(age>.29&&!miss.spoken){miss.spoken=true;quip();}
+      if(age>.76)miss=null;
+    }
+    const moving=step<3 && !miss && walk(dt,dx,dy);
     const seated=step===3 && picture('gt23-ready').naturalWidth;
     garage(seated);
     drawBelt();
@@ -410,8 +477,10 @@ const motorsport = (() => {
       oval(x,y,22,22,i<step?'#087860':active?pink:ink,0,false);
       text(i<step?'✓':'+',x,y+11,34,'white','center');
     }
-    oval(1565,552,24,24,ink,0,false);
-    text('+',1565,563,34,'white','center');
+    if(!miss){
+      oval(1565,552,24,24,ink,0,false);
+      text('+',1565,563,34,'white','center');
+    }
     drawYardExit();
     if (!seated) drawDriver(moving);
     const panel=seated ? 519 : tanya.x>836 ? 38 : 1000;
