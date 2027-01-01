@@ -1173,6 +1173,10 @@ function draw(now) {
     const x = crawling?crawlPose.limit(player.x+dx*step):clamp(player.x+dx*step,30,1642);
     const y = clamp(player.y+dy*step,395,922);
     if (room==='recore') player.y=Math.max(player.y,eden.floor(x));
+    if (room==='eingang' && x>sheepLimit && player.x<sheepLimit) {
+      player.x=sheepLimit;
+      blockedGarden();
+    }
     if (accessible(x,player.y)) player.x=x;
     if (accessible(player.x,y)) player.y=y;
     // Slide along an obstacle without approaching the last few pixels forever.

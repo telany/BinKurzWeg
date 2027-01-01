@@ -60,10 +60,10 @@ const rooms = {
     ],
   },
   eingang: {
-    name:'Eingang', art:'grounds', start:[556,851,1], entries:{gartenweg:[1480,847,-1]},
+    name:'Eingang', art:'grounds', start:[556,851,1], entries:{gartenweg:[1221,847,-1]},
     exits:[
       {x:54,y:810,arrow:'←',to:'einbruch',reached:x=>x<60},
-      {x:1610,y:838,arrow:'→',to:'gartenweg',label:'Gartenweg',reached:x=>x>1615},
+      {x:1610,y:838,arrow:'→',to:'gartenweg',label:'Gartenweg',blocked:blockedGarden,reached:()=>false},
     ],
   },
   obstgarten: {
@@ -200,7 +200,7 @@ function accessible(x,y) {
   if (room==='rathaus') return y>=(x<280?660:696);
   if (room==='wurst') return y>=769;
   if (room==='kruste') return y>=(x<210?763:x>1300?752:726);
-  if (room==='eingang') return y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
+  if (room==='eingang') return x<=sheepLimit && y>=Math.min(792,660+Math.max(0,Math.abs(x-836)-230)*0.35);
   if (crawlPose.active(room)) return y===crawlPose.floor;
   if (anstalt.has(room)) return y>=790;
   if (room==='empfang') return y>=(x>318 && x<1080?800:765);
@@ -258,7 +258,7 @@ function drawExits() {
     oval(x,y,28,25,room==='wald'?'#ddd':'#ffe6a1');
     ctx.fillStyle='#191620';
     ctx.font='bold 34px system-ui';
-    if (to==='rathaus' && !inventory.has('townKey')) {
+    if (exit.blocked || (to==='rathaus' && !inventory.has('townKey'))) {
       ctx.beginPath();ctx.arc(x,y-5,8,Math.PI,2*Math.PI);ctx.stroke();
       ctx.fillRect(x-12,y-5,24,17);
     } else ctx.fillText(arrow,x,y+10);
@@ -344,6 +344,7 @@ function interactAt(x,y) {
     });
   }
   const exit=rooms[room].exits.find(e=>exitAvailable(e)&&Math.hypot(x-e.x,y-e.y)<48);
+  if (exit?.blocked) { exit.blocked(); return true; }
   if (exit?.to==='wald') { pointer={x:35,y:exit.y}; return true; }
   if (exit && exit.y<650) {
     if (room==='markt' && exit.to==='lieferhof')return approach(1120,451,()=>{location.hash='lieferhof'});
@@ -840,6 +841,12 @@ function drawCourtyard(now,bg) {
 let groundsTopic='', knockTime=-Infinity;
 let kickStart=-Infinity, kickSoundPending=false;
 const kickDuration=660, contactTime=300;
+const sheepLimit=1250;
+function blockedGarden() {
+  pointer=null;
+  player.face=1;
+  courtyardSay('Tanya: Datsch lässt mich nicht durch. Der hat hier wohl Wegerecht.');
+}
 const groundsLines={
   bin:['Tanya: Alles Negative muss weg. Soll ich dich da reinstecken, Einhörnchen?',
     'Lany: Trau dich!'],
@@ -849,7 +856,7 @@ const groundsLines={
     'Lany: Seit drei Nächten. Es zählt sich ständig selbst und schläft ein.'],
   tower:['Tanya: Die Uhr geht falsch.', 'Lany: Die geht wenigstens. Wir stehen hier immer noch.'],
   lany:['Lany: Ich hab einen Fluchtplan. Siehst du den Weg hinter dem Schaf?',
-    'Tanya: Du meinst, wir gehen einfach? Wie unprofessionell.'],
+    'Tanya: Ja. Aber erklär das mal dem Schaf.'],
 };
 
 // Keep the original save IDs for the two ground-floor windows beside the door.
@@ -986,6 +993,7 @@ function groundsAction(x=player.x,y=500) {
   }
   let topic;
   if (arguments.length && Math.abs(x-player.x)<78 && y>player.y-360 && y<player.y-40) topic='lany';
+  else if (x>sheepLimit && y>708) { blockedGarden(); return true; }
   else if (y>743) return false;
   else if (x<370 && y>455) topic='bin';
   else if (arguments.length ? x>1286 && x<1418 && y>507 && y<708 : x>1180) topic='sheep';
