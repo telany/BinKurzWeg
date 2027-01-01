@@ -304,6 +304,7 @@ canvas.onpointerdown = e => {
       return;
     }
   }
+  if (room==='obstgarten' && gardenScene.basketClick(target.x,target.y)) return;
   if (room==='obstgarten' && gardenScene.benchClick(target.x,target.y)) return;
   if (room==='obstgarten' && target.x>1235 && target.x<1525 && target.y>538 && target.y<721) {
     pointer={x:1450,y:710,face:-1,onArrival:punch};
@@ -414,7 +415,7 @@ function punch() {
       gameAudio.hit('desk-bell');
     } else if (player.y<796 && player.x>340 && player.x<1250) {
       gameAudio.hit('tin');
-      speech={text:'Für eine Abwahl brauchen Sie Formular 20-B.',x:835,y:305,until:now+3000};
+      speech={text:'Für eine Abwahl brauchen Sie Formular A38 1/2.',x:835,y:305,until:now+3000};
     }
     return;
   }
@@ -457,18 +458,18 @@ function punch() {
   if (room==='obstgarten' && gardenScene.benchHit(now)) return;
   if (room !== 'markt' && room !== 'obstgarten') return;
   const distance = obj => Math.hypot(obj.x - player.x - player.face * 65, obj.y - player.y);
-  const candidates = room==='obstgarten' ? [mower,...flowers] : targets;
+  const candidates = room==='obstgarten' ? [mower,gardenScene.basket,...flowers] : targets;
   const target = candidates.filter(obj => {
     if (obj===mower) return mower.started===null && distance(obj)<130;
-    if (breakables.includes(obj)) return obj.hit===-Infinity && distance(obj)<85;
+    if (obj===gardenScene.basket || breakables.includes(obj)) return obj.hit===-Infinity && distance(obj)<85;
     return obj.hits!==maxHits && distance(obj)<90;
   })
     .sort((a,b) => distance(a) - distance(b))[0];
   if (!target) return;
   flash = { x: player.x + player.face * 76, y: player.y - 47, until: now + 135 };
   target.hit = now;
-  if (target===basket) {
-    marketVendor.hit=now;
+  if (target===basket || target===gardenScene.basket) {
+    if (target===basket) marketVendor.hit=now;
     inventory.add('pear');
   }
   if (target === mower) {

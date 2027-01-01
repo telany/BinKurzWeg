@@ -286,6 +286,51 @@ const gardenScene=(()=>{
     if(!shadow)oval(-9,0,3,6,'#fff8a0',.46,false);
     ctx.restore();
   }
+  const basket={x:1417,y:474,hit:-Infinity,sound:'burst',
+    lines:['Fallobst. Jetzt auch seitwärts.', 'Die waren schon reif für den Abschlag!', 'Das gibt Birnenmus.']};
+  function basketClick(x,y){
+    if (Number.isFinite(basket.hit) || x<1368 || x>1470 || y<354 || y>458) return false;
+    const face=player.x>basket.x?-1:1;
+    pointer={x:basket.x-65*face,y:basket.y,face,onArrival:punch};
+    return true;
+  }
+  function brokenBasket(now,bg){
+    const age=now-basket.hit;
+    if(!Number.isFinite(age))return;
+    ctx.save();
+    // Extend the shed planks and lawn behind the painted basket.
+    ctx.save();
+    ctx.clip(new Path2D('M1377 397V350H1459V395L1471 399V458L1369 462V427L1363 420V404Z'));
+    ctx.drawImage(bg,1300,256,57,78,1376,350,88,78);
+    ctx.drawImage(bg,1362,467,114,28,1362,426,114,39);
+    ctx.strokeStyle='#27151d';ctx.lineWidth=4;
+    ctx.stroke(new Path2D('M1374 426L1456 424L1457 350'));
+    ctx.drawImage(bg,1472,398,21,47,1458,395,19,49);
+    ctx.restore();
+    const t=clamp(age/560,0,1);
+    ctx.lineWidth=3;ctx.strokeStyle='#27151d';
+    for(const side of [-1,1]){
+      const x=1417+side*(23+11*t);
+      oval(x,472,33,6,'#44262a44',0,false);
+      ctx.save();
+      ctx.translate(x,432+20*t-95*t*(1-t));ctx.rotate(side*t*.55);
+      ctx.translate(-1417-side*23,-432);
+      ctx.clip(new Path2D('M1417 414L1421 424L1413 432L1420 441L1416 458'+
+        (side<0?'H1382L1376 451L1373 427L1367 416Z':'H1449L1459 450L1463 425L1466 414Z')));
+      ctx.drawImage(bg,1366,414,102,45,1366,414,102,45);
+      ctx.restore();
+    }
+    ctx.save();ctx.translate(1417+80*t,402+60*t-416*t*(1-t));ctx.rotate(2.8*t);
+    const handle=new Path2D('M-32 4C-32 -57 31 -57 31 4');
+    ctx.lineWidth=12;ctx.stroke(handle);ctx.lineWidth=6;ctx.strokeStyle='#eea250';ctx.stroke(handle);ctx.restore();
+    for(const [i,dx,dy] of [[0,-151,517],[1,-41,534],[2,143,486]]){
+      const u=clamp(age/(860+145*i),0,1);
+      const x=1417+dx*u*(2-u),floor=450+(dy-450)*u;
+      oval(x,floor,22,5,'#44262a44',0,false);
+      pear(x,floor-22-29*(1-u)-Math.abs(Math.sin(u*3*Math.PI))*(1-u)**2*(120+i*29),dx*.05*u,false);
+    }
+    ctx.restore();
+  }
   function forestPath(now) {
     if(warning===null&&!chapters.forestOpen())return;
     const t=warning===null?10:(now-warning)/1000;
@@ -336,6 +381,7 @@ const gardenScene=(()=>{
     ctx.scale(scale,scale);
     ctx.translate(-836+zoom*(28+ease(t,6.6,2.6)*116),-470-zoom*95);
     ctx.drawImage(bg,0,0,1672,941);
+    brokenBasket(now,bg);
     drawDandelions();
     ctx.strokeStyle='#321627';ctx.lineCap='round';ctx.lineJoin='round';
     parkBench(now,active);
@@ -380,5 +426,5 @@ const gardenScene=(()=>{
     drawHitFeedback(now);
     ctx.restore();
   }
-  return {draw,reset,start,stop,busy,benchHit,benchClick};
+  return {draw,reset,start,stop,busy,benchHit,benchClick,basket,basketClick};
 })();

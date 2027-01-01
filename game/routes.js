@@ -137,18 +137,15 @@ function prepareRoom(from) {
   const escapeRoom=chapters.ednaRoom(room);
   landingStart=room==='empfang' && from==='eingang' ? null : -Infinity;
   if (escapeRoom) picture('tanya-telany');
-  if (room==='einbruch' && from!=='eingang') {
+  if (room==='einbruch') {
     washStarted=null;
     keyVisible=false;
-    hasKey=inventory.has('key');
   }
   if (room==='eingang') {
     getClip('datsch');
     kickSoundPending=false;
     kickStart=-Infinity;
     brickFlight=null;
-    keyVisible=false;
-    hasKey=true;
     groundsTopic='';
     if (from==='empfang') {
       if (leftByFrontDoor) Object.assign(player,{x:836,y:681});
@@ -726,7 +723,7 @@ function drawMower(now,running) {
 }
 
 
-let washStarted=null, keyVisible=false, hasKey=false;
+let washStarted=null, keyVisible=false;
 const washDuration=1850;
 
 function courtyardSay(text) {
@@ -763,10 +760,12 @@ function drawBrick() {
 }
 
 function courtyardAction(x=player.x,y=500) {
+  const unlocked=inventory.courtyardUnlocked();
+  const hasKey=inventory.has('key');
   if (keyVisible && (!arguments.length || Math.hypot(x-268,y-535)<85)) {
     return approach(268,815,()=>{
       keyVisible=false;
-      hasKey=true;
+      washStarted=null;
       inventory.add('key');
       document.querySelector('#punch').textContent='Untersuchen · Leertaste';
       courtyardSay('Tanya: Schlüssel eingesteckt! Jetzt zur Tür rechts.');
@@ -779,26 +778,29 @@ function courtyardAction(x=player.x,y=500) {
     return approach(looseBrick.x,805,()=>inventory.add('brick'));
   } else if (!arguments.length && pickDandelion()) {
     return true;
-  } else if (arguments.length && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
-    courtyardSay(hasKey ? 'Lany: Probier den Schlüssel. Ich bleib hier unterm Arm.'
+  } else if (arguments.length && x>=405 && x<=1130 && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
+    courtyardSay(unlocked ? 'Lany: Die Tür rechts ist offen.'
+      : hasKey ? 'Lany: Probier den Schlüssel. Ich bleib hier unterm Arm.'
       : 'Lany: Die Socke in der Maschine klingt verdächtig metallisch.');
   } else if (x<405 && y>365 && y<730) {
     return approach(268,815,()=>{
-      if (washStarted===null) washStarted=performance.now();
+      if (unlocked) return courtyardSay('Tanya: Nur noch eine Socke. Die Tür ist ja schon offen.');
+      if (!hasKey && washStarted===null) washStarted=performance.now();
       courtyardSay(keyVisible ? 'Lany: Klick auf den Schlüssel oder drück E!'
       : hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
       : 'Tanya: Seit wann klappern Socken?');
     });
   } else if (x>1130 && y>275 && y<695) {
     return approach(1340,815,()=>{
-      if (hasKey) location.hash='eingang';
+      if (inventory.unlockCourtyard()) location.hash='eingang';
       else courtyardSay(keyVisible ? 'Lany: Der Schlüssel steckt noch in der Maschine!'
       : 'Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
     });
   } else if (y>150 && y<330 && x>185 && x<610) {
     return approach(422,810,()=>courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?'));
   } else if (y>350 && y<630) {
-    return approach(clamp(x,115,1510),810,()=>courtyardSay(hasKey ? 'Lany: Mit dem Schlüssel kommen wir rechts raus.'
+    return approach(clamp(x,115,1510),810,()=>courtyardSay(unlocked ? 'Lany: Rechts geht’s raus!'
+      : hasKey ? 'Lany: Mit dem Schlüssel kommen wir rechts raus.'
       : x<780 ? 'Tanya: OLF war zehnmal hier. Wie kam der wieder raus?'
       : 'Lany: Du wolltest hier unbedingt rein. Jetzt such in der Maschine!'));
   } else return false;
@@ -822,7 +824,7 @@ function drawCourtyard(now,bg) {
     ctx.rotate(6*Math.PI*t*t*(3-2*t));
     ctx.drawImage(bg,-267,-546,1672,941);
     ctx.restore();
-  } else if (washStarted!==null && !hasKey) {
+  } else if (washStarted!==null && !inventory.courtyardUnlocked() && !inventory.has('key')) {
     if (!keyVisible) {
       keyVisible=true;
       document.querySelector('#punch').textContent='Schlüssel nehmen · E';
@@ -1832,7 +1834,12 @@ function drawRoom(now,walking) {
   if (room==='recore') return eden.draw(now,walking);
   if (anstalt.has(room)) return anstalt.draw(now,walking);
   const bg=picture(rooms[room].art);
-  if (!bg.naturalWidth) { ctx.clearRect(0,0,1672,941); return; }
+  // PNG dimensions arrive before the pixels. Never cache an empty wall
+  // pattern over the painted dough while the bakery is still loading.
+  if (!bg.naturalWidth || (room==='kruste' && !bg.complete)) {
+    ctx.clearRect(0,0,1672,941);
+    return;
+  }
   const pose=walking ? [0,1,0,2][Math.floor(now/115)%4] : 0;
   if(room==='lieferhof'){snackVan.draw(now,bg,pose);return;}
   if (room==='obstgarten') {

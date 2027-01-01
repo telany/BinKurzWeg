@@ -77,6 +77,7 @@ const inventory = (() => {
   const storage = 'bkw.inventory';
   const items = new Set();
   let given = false;
+  let courtyardUnlocked = false;
   let flowers = {};
   let brokenWindow = null;
   try {
@@ -93,6 +94,8 @@ const inventory = (() => {
       brokenWindow = (id<=5 || (id>=11 && id<=15) || (id>=21 && id<=26) || id===32) ? 15 : 16;
       items.delete('brick');
     }
+    courtyardUnlocked = saved?.courtyardUnlocked === true;
+    if (courtyardUnlocked) items.delete('key');
     given = saved?.ringGiven === true;
     if (given) items.delete('annualRing');
   } catch { /* Continue with a session-only inventory. */ }
@@ -109,8 +112,15 @@ const inventory = (() => {
     pickup.hidden = room !== 'wald' || items.has('glubschi');
   }
   function save() {
-    try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow})); } catch {}
+    try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow,courtyardUnlocked})); } catch {}
     sync();
+  }
+  function unlockCourtyard() {
+    if (courtyardUnlocked) return true;
+    if (!items.delete('key')) return false;
+    courtyardUnlocked = true;
+    save();
+    return true;
   }
   function installBelt() {
     if (!items.has('driveBelt')) return chapters.tractorOpen();
@@ -132,6 +142,7 @@ const inventory = (() => {
     return true;
   }
   function add(id, message) {
+    if (id==='key' && courtyardUnlocked) return;
     if (id==='annualRing' && given) return;
     if (!Object.hasOwn(catalog,id) || items.has(id)) return;
     items.add(id);
@@ -206,6 +217,7 @@ const inventory = (() => {
     pickDandelion, pickedFlowerX:()=>flowers[room],
     breakWindow, brokenWindow:()=>brokenWindow,
     brickFound:()=>brokenWindow!==null || items.has('brick'),
+    unlockCourtyard, courtyardUnlocked:()=>courtyardUnlocked,
     installBelt, giveBread, giveRing, ringFound:()=>given || items.has('annualRing'),
     deselect:()=>select(null),
     leave() {

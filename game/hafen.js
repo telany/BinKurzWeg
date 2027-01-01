@@ -1,7 +1,7 @@
 // Persistent shortcuts within chapter 3 and the North Sea rescue flight.
 const storm=(()=>{
   const link=document.querySelector('#next-front');
-  const goal=200;
+  const goal=1000;
   const progress=new Set();
   // Older saves recorded the two visits but had no finish flag.
   try{
