@@ -173,7 +173,7 @@ function prepareRoom(from) {
   else if (room==='zimmer1') help.insertAdjacentHTML('beforeend',' · Shy, Suka oder Wecker anklicken · <kbd>E</kbd> in der Nähe');
   else if (anstalt.has(room)) help.insertAdjacentHTML('beforeend',' · Ziel anklicken oder <kbd>E</kbd> am Durchgang');
   if (room==='traum') {
-    help.textContent='A/D laufen · Leertaste 2× springen · S gleiten · Shift Lichtsprung · F Lichtwelle · M reisen';
+    help.textContent='A/D laufen · H Herzlicht · S gleiten · Leertaste 2× springen · Shift Lichtsprung · F Lichtwelle · M reisen';
     canvas.setAttribute('aria-label','Glühwürmchensee. '+help.textContent+'. E für das Licht oder links am Baum zurück zu Hank.');
     dream.enter();
   }

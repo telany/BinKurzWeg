@@ -268,7 +268,8 @@ const dream = (() => {
       hint();
     } else if(code==='KeyR' && !replay.hidden) {
       finale();
-    } else if(code==='KeyF') trail.cast(now);
+    } else if(code==='KeyH') trail.heart(now,memory===-Infinity && player.x<950);
+    else if(code==='KeyF') trail.cast(now);
     else if(code==='ShiftLeft'||code==='ShiftRight') {
       if(now>=readyAt && !flight) {
         target=null;
@@ -849,6 +850,7 @@ const dream = (() => {
     if(canopy)drawCanopy(now,canopy);
     trail.dim();
     lantern(now,t);
+    trail.heartPath(now,memory===-Infinity);
     glow(185,410,62,.32+.14*Math.sin(now/600));
     ctx.restore();
     trail.atmosphere(now,camera);

@@ -61,7 +61,7 @@ function dreamTrail(banks,glow,seed) {
   let health=maxHealth,lives=maxLives,hit=-Infinity,healed=-Infinity;
   let pulse=-Infinity,seen=-1,notice,thought;
   let sparks=[],shots=[],home=0,selection=null;
-  let awakened=-Infinity;
+  let awakened=-Infinity,beacon=null;
   const zoneAt=x=>zones.findLastIndex(z=>x>=z.start);
   const mid=i=>(banks[i][0]+banks[i][1])/2;
   const saves=()=>points.filter(i=>visited.has(i));
@@ -87,7 +87,7 @@ function dreamTrail(banks,glow,seed) {
     restored=hit=healed=pulse=-Infinity;
     sparks=[];shots=[];notice=null;selection=null;
     home=i;
-    awakened=-Infinity;
+    awakened=-Infinity;beacon=null;
     seen=-1;
     thought=null;
   }
@@ -103,6 +103,44 @@ function dreamTrail(banks,glow,seed) {
     health=lives ? maxHealth : 0;
     shots=[];
     if(lives) announce(lives===1?'Noch ein Leben.':'Noch '+lives+' Leben.',now);
+  }
+  function heart(now,lake) {
+    if(beacon && now-beacon.time<450)return;
+    let goal=null,best=Infinity;
+    for(const item of items) {
+      if(found.has(item.i))continue;
+      const distance=Math.hypot(item.x-player.x,item.y-player.y+70);
+      if(distance<best){best=distance;goal=item;}
+    }
+    if(lake)goal={x:572,y:501};
+    if(!goal){announce('Alle Lichtkörner leuchten.',now);return;}
+    beacon={goal,time:now};
+    dreamSound('chime',1.14);
+  }
+  function heartPath(now,lakeActive) {
+    if(!beacon || selection!==null)return;
+    const {goal,time}=beacon,age=now-time;
+    if(age>=3000 || (goal.i===undefined ? !lakeActive : found.has(goal.i))){beacon=null;return;}
+    const x=player.x,y=player.y-70,dx=goal.x-x,dy=goal.y-y;
+    const length=Math.hypot(dx,dy),reach=Math.min(1,270/Math.max(1,length));
+    const pink='#ff99cd';
+    ctx.save();
+    ctx.globalAlpha*=Math.min(1,age/160,(3000-age)/520);
+    for(let i=0;i<9;i++){
+      const u=(i+age/135)%9/9;
+      const px=x+dx*reach*u,py=y+dy*reach*u-30*Math.sin(u*Math.PI);
+      glow(px,py,14,.62,pink);
+      oval(px,py,2+u,2+u,'#fff6ee',0,false);
+    }
+    ctx.translate(x+dx*reach,y+dy*reach);
+    const beat=1+.13*Math.sin(age/115);
+    ctx.scale(beat,beat);
+    glow(0,0,45,.85,pink);
+    ctx.fillStyle='#fff0fc';
+    ctx.beginPath();ctx.moveTo(0,14);
+    ctx.bezierCurveTo(-36,-9,-9,-23,0,-10);
+    ctx.bezierCurveTo(9,-23,36,-9,0,14);
+    ctx.fill();ctx.restore();
   }
   function cast(now) {
     if(now-pulse<650)return;
@@ -575,6 +613,6 @@ function dreamTrail(banks,glow,seed) {
     ctx.fillRect(0,0,1672,941);
     ctx.restore();
   }
-  return {startRun,reset,cast,update,objects,hud,terrain,backdrop,atmosphere,menu,dim,
+  return {startRun,reset,heart,heartPath,cast,update,objects,hud,terrain,backdrop,atmosphere,menu,dim,
     paused:()=>selection!==null,end:edge,mid,riding};
 }
