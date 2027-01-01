@@ -104,7 +104,7 @@ const anstalt=(()=>{
   const stairs={
     // Walking position, sign centre and clickable bounds on the illustrated stairs.
     westflur:[105,139,297,0,323,235,792],
-    station:[437,907,326,270,100,1550,775],
+    station:[437,907,326,270,40,1570,775],
     empfang:[815,815,887,665,846,965,941],
     kellerflur:[1260,1230,541,1090,440,1480,800],
     ostflur:[1570,1535,345,1490,360,1672,801]
@@ -182,6 +182,11 @@ const anstalt=(()=>{
     rooms[id]={name,entries,start:[id==='treppenhaus'?815:doors[0].foot,852,1],exits:[]};
     rooms[id].art=id==='treppenhaus'?id:id+'.webp';
   }
+  rooms.fernsehen.start=rooms.fernsehen.entries.westflur=[302,843,1];
+  rooms.westflur.entries.fernsehen=[1040,843,-1];
+  rooms.station.start=rooms.station.entries.treppenhaus=[286,843,1];
+  rooms.aufenthalt.start=rooms.aufenthalt.entries.fernsehen=[420,843,1];
+  rooms.fernsehen.entries.aufenthalt=[575,843,1];
   rooms.lift.start=[810,843,-1];
   rooms.kammer.start=rooms.kammer.entries.zellenflur=[395,843,1];
   rooms.zelt.start=rooms.zelt.entries.telefon=[410,843,1];
@@ -329,6 +334,41 @@ const anstalt=(()=>{
     }
     ctx.restore();
   }
+  function drawPoki(now){
+    const sheet=picture('poki.webp');
+    if(!sheet.naturalWidth)return;
+    const t=now/1000;
+    ctx.save();
+    ctx.fillStyle='rgba(25,15,32,.34)';
+    ctx.beginPath();ctx.ellipse(1164,709,66,11,0,0,Math.PI*2);ctx.fill();
+    ctx.translate(1089,347);
+    ctx.scale(.25,.25);
+    // Keep his shoes and lap still. Pivot the head just above the collar.
+    ctx.drawImage(sheet,0,264,512,504,0,528,1024,1008);
+    ctx.translate(711,528);
+    ctx.rotate(.014*Math.sin(t*1.6)+.025*Math.sin(t*.61));
+    ctx.translate(-711,-528);
+    ctx.drawImage(sheet,0,0,512,266,0,0,1024,532);
+    // Keep his gaze on the screen.
+    for(const [x,y,dy] of [[550,300,12],[619,315,15]]){
+      ctx.fillStyle='#fffaf6';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#170f12';ctx.beginPath();ctx.arc(x,y+dy,6,0,Math.PI*2);ctx.fill();
+    }
+    const blink=Math.max(0,1-Math.abs(now%5130-2130)/128,1-Math.abs(now%8970-4380)/105);
+    if(blink>0){
+      ctx.fillStyle='#edb78f';ctx.strokeStyle='#170f12';ctx.lineWidth=7;
+      for(const [x,y,w,h] of [[559,311,21,27],[640,329,38,35]]){
+        ctx.save();ctx.translate(x,y);
+        ctx.beginPath();ctx.ellipse(0,0,w,h,0,0,Math.PI*2);ctx.clip();
+        const lid=-h+(2*h-3)*blink;
+        ctx.fillRect(-w,-h,2*w,lid+h);
+        ctx.beginPath();ctx.moveTo(-w,lid);ctx.quadraticCurveTo(0,lid+5,w,lid);ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawGuard(now){
     const guard=picture('droggelbecher.webp');
     if(!guard.complete||!guard.naturalWidth)return;
@@ -861,7 +901,7 @@ const anstalt=(()=>{
     // Labels take priority where they overlap the painted staircase.
     let d=doors.find(d=>!d.vent&&Math.abs(x-d.cx)<=d.width/2&&Math.abs(y-d.cy)<=34)
       ||doors.find(d=>(room!=='treppenhaus'||d.to!=='station')&&x>=d.left&&x<=d.right&&y>=d.top&&y<=d.bottom)
-      ||doors.find(d=>room==='treppenhaus'&&d.to==='station'&&x>=d.left&&x<=d.right&&y>=Math.max(d.top,775-x*.61)&&y<=d.bottom);
+      ||doors.find(d=>room==='treppenhaus'&&d.to==='station'&&x>=d.left&&x<=d.right&&y>=Math.max(d.top,306-x*.17,775-x*.61)&&y<=d.bottom);
     if(!d && room==='turmtreppe' && x>380 && x<1390 && y>675-.35*x && y<856-.31*x){
       d=doors.find(d=>d.to==='wachstube');
     }
@@ -1104,12 +1144,104 @@ const anstalt=(()=>{
       const x=678+(i*83)%344+13*Math.sin(5*u+i);
       const y=476-135*u-23*Math.sin(i);
       const r=(5+i%4*2)*Math.min(1,u*7);
-      ctx.globalAlpha=Math.min(1,u*8,(1-u)*7)*.8;
-      ctx.beginPath();ctx.arc(x,y,r,0,7);
-      const sheen=ctx.createLinearGradient(x,y-r,x,y+r);
-      sheen.addColorStop(0,'#ffb8ceac');sheen.addColorStop(.58,'#b4dce31c');sheen.addColorStop(1,'#f8aad5cc');
-      ctx.fillStyle=sheen;ctx.fill();ctx.strokeStyle='#ffe2df';ctx.stroke();
-      ctx.beginPath();ctx.arc(x,y,r*.72,3.55,4.72);ctx.strokeStyle='white';ctx.stroke();
+      bubble(x,y,r,Math.min(1,u*8,(1-u)*7)*.8);
+    }
+    ctx.restore();
+  }
+
+  function bubble(x,y,r,alpha){
+    ctx.globalAlpha=alpha;
+    ctx.beginPath();ctx.arc(x,y,r,0,7);
+    const sheen=ctx.createLinearGradient(x,y-r,x,y+r);
+    sheen.addColorStop(0,'#ffb8ceac');sheen.addColorStop(.58,'#b4dce31c');sheen.addColorStop(1,'#f8aad5cc');
+    ctx.fillStyle=sheen;ctx.fill();ctx.strokeStyle='#ffe2df';ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,r*.72,3.55,4.72);ctx.strokeStyle='white';ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+  const steamSources=[
+    // x, base, height, drift, width
+    [683,439,85,24,12],[825,439,58,8,11],[1020,439,52,15,9],[1100,439,112,26,13],
+    [636,258,229,-32,23],[969,270,115,91,19],[1074,264,111,55,11]
+  ];
+  function steam(t,x,y,height,drift,width){
+    // Offset each bend by height so it travels upwards from the vent.
+    const ribbon=new Path2D();
+    for(const side of [-1,1]){
+      for(let j=0;j<=32;j++){
+        const u=(side<0?j:32-j)/32;
+        const phase=u*10-t*1.35+x;
+        const bend=width*(.72*Math.sin(phase)+.35*Math.sin(phase*1.7+x))*Math.sin(u*2.6);
+        const spread=width*(.26+u*.58)*(.87+.16*Math.cos(phase));
+        ribbon.lineTo(x+drift*u+bend+side*spread,y-height*u);
+      }
+    }
+    const mist=ctx.createLinearGradient(0,y,0,y-height);
+    mist.addColorStop(0,'#ffefdf00');mist.addColorStop(.18,'#ffe5cf38');
+    mist.addColorStop(.5,'#ffdac924');mist.addColorStop(1,'#ffede100');
+    ctx.fillStyle=mist;ctx.fill(ribbon);
+  }
+  let drum;
+  function drawDrum(t,bg){
+    if(!drum){
+      // Keep the foam spilling over the rim outside the turning drum.
+      drum=document.createElement('canvas');
+      drum.width=drum.height=104;
+      const c=drum.getContext('2d');
+      c.drawImage(bg,810,533,104,104,0,0,104,104);
+      c.clip(new Path2D('M26 104Q30 92 44 96Q54 79 66 86Q72 69 84 73Q89 61 104 67V104Z'));
+      c.drawImage(bg,819,580,62,40,25,61,79,43);
+    }
+    ctx.save();
+    ctx.clip(new Path2D('M839 632Q843 625 854 629Q864 612 876 619Q882 602 894 606Q899 594 914 600V530H808V636Z'));
+    ctx.translate(862,585);
+    ctx.beginPath();ctx.arc(0,0,50.5,0,2*Math.PI);ctx.clip();
+    ctx.rotate(.73*t-.23*Math.sin(t*1.6));
+    ctx.drawImage(drum,-52,-52);
+    ctx.restore();
+    // A fixed reflection on the outer glass.
+    ctx.beginPath();ctx.ellipse(831,552,8,2,-.68,0,Math.PI*2);
+    ctx.fillStyle='#ffefd760';ctx.fill();
+  }
+  function drawLaundry(now,bg){
+    const t=now/1000;
+    ctx.save();
+    for(const source of steamSources)steam(t,...source);
+    drawDrum(t,bg);
+    ctx.lineWidth=1.25;
+    for(const [x,lip,run] of [[614,646,618],[889,642,889],[1118,648,1119]]){
+      // The foam at the seal and the puddle below pulse at different rates.
+      for(let i=0;i<12;i++){
+        const floor=i>=6;
+        const dx=(i%6-2.5)*(floor?12:7);
+        const wave=Math.sin(t*(floor?1.6:2.3)+x+i*1.7);
+        const y=(floor?749:lip)-Math.cos(dx*.05)*9+wave*3;
+        const r=6+2*Math.cos(i+x)+1.5*wave;
+        ctx.beginPath();ctx.arc(x+dx,y,r,Math.PI,2*Math.PI);
+        const foam=ctx.createLinearGradient(0,y-r,0,y);
+        foam.addColorStop(0,'#fff2e1');foam.addColorStop(1,'#f0c1b200');
+        ctx.fillStyle=foam;ctx.fill();
+        ctx.strokeStyle='#bc8f82a0';ctx.stroke();
+      }
+      for(let i=0;i<4;i++){
+        const u=(t/2.7+x+i*.25)%1;
+        bubble(run+3*Math.sin(u*7+x),lip+7+u*77,2.6+u*2,.68);
+      }
+      for(let i=0;i<6;i++){
+        const u=(t/(3.5+i*.38)+x*.19+i*.382)%1;
+        const bx=x+(i%3-1)*32+12*Math.sin(6*u+i);
+        const by=(i<3?lip:745)-(94+19*(i%3))*u;
+        const r=(5+i%4*1.7)*Math.min(1,u*9);
+        if(u<.95)bubble(bx,by,r,.82);
+        else{
+          const burst=(u-.95)*20;
+          ctx.fillStyle='#fff4e8';ctx.globalAlpha=1-burst;
+          for(let j=0;j<5;j++){
+            const angle=j*2*Math.PI/5,d=r+burst*7;
+            ctx.beginPath();ctx.arc(bx+d*Math.cos(angle),by+d*Math.sin(angle),1.6,0,7);ctx.fill();
+          }
+          ctx.globalAlpha=1;
+        }
+      }
     }
     ctx.restore();
   }
@@ -1202,9 +1334,11 @@ const anstalt=(()=>{
     if(room==='gitter')drawGate(now);
     if(room==='badflur')drawBathroomHall(now);
     if(room==='bad')drawBath(now,bg);
+    if(room==='waschkueche')drawLaundry(now,bg);
     if(room==='partybad')drawBalloon(ctx,bg,now);
     if(toilets[room])drawFlush(now,bg);
     if(room==='hof')drawYard(now,bg);
+    if(room==='fernsehen')drawPoki(now);
     if(room==='telefon')drawGuard(now);
     if(room==='zelt')drawKing(now);
     drawDandelions();

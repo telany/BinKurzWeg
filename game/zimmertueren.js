@@ -3,7 +3,6 @@
 const roomDoors=(()=>{
   const green=0, oak=1, steel=2, clinic=3;
   const leaves={
-    westflur:[[green,281,329,97,89,192,192]],
     galerie:[[clinic,99,136,88,94,185,184]],
     ostflur:[[green,355,404,94,87,192,190]],
     kueche:[[oak,374,408,61,51,185,192]],
@@ -12,22 +11,33 @@ const roomDoors=(()=>{
     werkstatt:[[steel,19,73,60,60,188,188],[steel,352,406,59,59,188,188]],
     wartung:[[steel,8,52,55,61,196,193],[steel,369,407,68,59,190,192]],
     partybad:[[green,25.5,68.25,65.5,70.75,177,175.25]],
-    fernsehen:[[oak,15,56,59,66,188,181]],
     spielrunde:[[green,12,52,45,53,179,174]],
     malzimmer:[[green,26,73,53,59,197,192]],
     personal:[[green,360,400,100,95,194,194]],
   };
   // Open sightlines: target, crop in the target painting, opening in this scene.
   const views={
+    waesche:[['telefon',206,2,100,231,20.75,65.5,74.75,78,195,194,
+      [92,299,262,312,255,776,83,780]]],
     lift:[['hinterflur',131,8,98,220,29,71.25,95.5,99,194.5,194.5],
           ['waschkueche',159,6,104,224,107.5,150.5,102,105.5,194,194]],
     waschkueche:[['lift',208,13,91,221,364.5,408.5,66,58,188.5,191.75,
       [1458,264,1627,232,1634,767,1462,754]]],
     // The security gate belongs one room further along, at the cells.
-    station:[['gitter',24,65,39,122,297,341.5,68,64,172,174]],
+    treppenhaus:[['station',131,50,157,167,314.5,392.5,23,10,82,81,
+      [1258,92,1555,39,1562,45,1570,324,1258,329]]],
+    station:[['stationstreppe.webp',0,0,80,160,14,57.5,64,69,178.5,174,
+      [58,255,230,272,220,697,56,714]],
+      ['gitter',24,65,39,122,297,341.5,68,64,172,174]],
     telefon:[['badflur',171,15,86,219,23,71,66,74,193,192],
              ['waesche',229,5,96,228,356,401,75,64,191,193]],
-    fernsehen:[['spielrunde',152,8,105,225,358,403,73,58,172,184]],
+    aufenthalt:[['fernsehen',205,7,91,224,17,66,46,54,183,178,
+      [68,185,262,216,264,711,71,733]]],
+    fernsehen:[['westflur',166,4,71,229,16.75,55.75,62.5,70,185.5,179,
+      [67,250,223,280,213,717,73,743]],
+      ['aufenthalt',110,4,91,230,77,115.5,76,82,177,172,
+      [324,303,462,329,444,689,309,707]],
+      ['spielrunde',152,8,105,225,358,403,73,58,172,184]],
     // Keep the painted half-open leaves. Trace their hinges and lower edges in scene pixels.
     badflur:[
       ['patienten',151,7,97,228,16,59,63,70,187,181],
@@ -35,7 +45,8 @@ const roomDoors=(()=>{
       ['schlafsaal',250,8,95,225,291,333.5,76,71,176,179,[1166,306,1334,285,1334,718,1169,705,1223,680,1222,340]],
       ['telefon',205,3,106,232,362,403.5,70,64,181,186],
     ],
-    westflur:[['galerie',159,10,109,225,357,402,87,76,194,196]],
+    westflur:[['fernsehen',208,5,92,227,284,328.5,96.5,91.5,190,191.5],
+      ['galerie',159,10,109,225,357,402,87,76,194,196]],
     galerie:[['hinterflur',133,10,100,225,281,315,94,86,184,184]],
     hinterflur:[['galerie',162,9,102,226,11,57,68,80,196,190],
                 ['ostflur',167,12,105,222,84,127,81,82,191,189]],
@@ -118,6 +129,13 @@ const roomDoors=(()=>{
         if(img.naturalWidth)paintView(paint,img,windows[i]);
         pictures.delete(sources[i]);
       });
+      if(id==='treppenhaus'){
+        // Keep the tip of the handrail in front of the open landing.
+        paint.save();
+        paint.clip(new Path2D('M1250 198L1298 213L1297 225L1250 211Z'));
+        paint.drawImage(bg,0,0,1672,941);
+        paint.restore();
+      }
       if(id==='badflur'){
         // Replace the frozen drips with neighbouring tiles and undisturbed water.
         paint.drawImage(bg,868,602,8,91,881,602,8,91);
