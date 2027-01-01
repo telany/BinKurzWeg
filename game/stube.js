@@ -146,7 +146,7 @@ const livingRoom=(()=>{
     return y>=(x<200?580:x<610?616:598) &&
       !blocks.some(([l,r,top,bottom])=>x>l&&x<r&&y>top&&y<bottom);
   }
-  function click(x,y){
+  function click(x,y,probe=false){
     const lamp=(x>496&&x<648&&y>210&&y<340)||(x>552&&x<610&&y>=340&&y<592);
     const vase=brokenAt===-Infinity&&((x>1310&&x<1399&&y>345&&y<521)||
       (x>1277&&x<1424&&y>248&&y<=345));
@@ -157,6 +157,7 @@ const livingRoom=(()=>{
       (x>681&&x<739&&y>636&&y<690) ||
       (y>726&&y<806&&((x>525&&x<569)||(x>755&&x<797)));
     if(!lamp&&!vase&&!tv&&!seated&&!tea)return false;
+    if(probe)return true;
     const goal=tea?{x:635,y:708,face:1,onArrival:punch}:
       seated?{x:513,y:686,face:-1,onArrival:punch}:
       {x:lamp?642:tv?1149:1291,y:632,face:lamp?-1:1,onArrival:punch};

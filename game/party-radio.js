@@ -17,7 +17,7 @@ const partyRadio=(()=>{
     const layer=document.createElement('canvas');
     layer.width=1672;layer.height=941;
     const url=gameAsset(song.file);
-    const performanceView=await createPartyDance(layer,picture('tanya-telany'),picture('partybad.webp'),roomDoors.background('partybad'),song.routine);
+    const performanceView=await createPartyDance(layer,picture('tanya-telany'),picture('partybad.webp'),roomDoors.background('partybad'),{...song.routine,props:anstalt.drawBalloon});
     let source=url;
     if(location.protocol!=='file:'){
       const response=await fetch(url);

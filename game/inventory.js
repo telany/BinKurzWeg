@@ -1,5 +1,22 @@
 const inventory = (() => {
+  const keyIcon=x=>`<svg viewBox="${x} 18 132 348" x="14" width="20" height="48"><image href="${gameAsset('game/wachschluessel.webp')}" width="384" height="384"/></svg>`;
   const catalog = {
+    cellKey: {
+      name:'Schlüssel zum Zellenflur', description:'Ein schwerer Messingschlüssel vom Brett im Wachraum.',
+      icon:keyIcon(27),
+    },
+    isolationKey: {
+      name:'Schlüssel zum Isolierzimmer', description:'Der silberne mit der Raute. Für das Isolierzimmer im Zellenflur.',
+      icon:keyIcon(218),
+    },
+    tanyaFile: {
+      name:'Tanyas Akte', description:'Auf dem Reiter steht mein Name.',
+      icon:'<g stroke="#352033" stroke-width="2.5" stroke-linejoin="round"><path fill="#cd914b" d="M4 40V8H20L24 13H43V40Z"/><path fill="#fff3ce" d="M8 16L39 10L43 34L12 39Z"/><path fill="#efbb69" d="M4 41L2 20H45L42 41Z"/><path fill="#fff6da" d="M10 24H36V35H10Z"/></g><path stroke="#733747" stroke-width="2.4" d="M19 27H27M23 27V33"/>',
+    },
+    rubberDuck: {
+      name:'Quietscheentchen', description:'Einziger Zeuge meines Schaumbads. Hat versprochen, dichtzuhalten.',
+      icon:'<g stroke="#362033" stroke-width="2.4" stroke-linejoin="round"><path fill="#ffcc39" d="M25 25C12 21 9 31 4 22Q1 40 22 41Q44 41 36 27L33 23A10 10 0 1 0 25 25Z"/><path fill="#f58933" d="M35 17L45 16Q44 23 35 21Z"/><path fill="#f4a529" d="M11 30Q22 26 27 32Q20 39 11 30Z"/></g><circle cx="31" cy="14" r="2.5" fill="#24172b"/>',
+    },
     townKey: {
       name:'Rathausschlüssel', description:'Vom Bürgermeister persönlich. In fünfzehn Raten.',
       icon:'<path stroke="#b87726" stroke-width="8" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path stroke="#ffda68" stroke-width="4" d="M21 21 41 41m-5-5 6-6m-12 0 5-5"/><path fill="#95c844" d="M5 18Q0 5 11 6Q19-2 23 9Q32 14 23 23Q12 30 5 18Z"/><circle cx="15" cy="15" r="5" fill="#ffe17a"/>',
@@ -78,6 +95,8 @@ const inventory = (() => {
   const items = new Set();
   let given = false;
   let courtyardUnlocked = false;
+  let isolationUnlocked = false;
+  let cellsUnlocked = false;
   let flowers = {};
   let brokenWindow = null;
   try {
@@ -96,6 +115,10 @@ const inventory = (() => {
     }
     courtyardUnlocked = saved?.courtyardUnlocked === true;
     if (courtyardUnlocked) items.delete('key');
+    cellsUnlocked = saved?.cellsUnlocked === true;
+    if (cellsUnlocked) items.delete('cellKey');
+    isolationUnlocked = saved?.isolationUnlocked === true;
+    if (isolationUnlocked) items.delete('isolationKey');
     given = saved?.ringGiven === true;
     if (given) items.delete('annualRing');
   } catch { /* Continue with a session-only inventory. */ }
@@ -112,8 +135,22 @@ const inventory = (() => {
     pickup.hidden = room !== 'wald' || items.has('glubschi');
   }
   function save() {
-    try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow,courtyardUnlocked})); } catch {}
+    try { localStorage.setItem(storage, JSON.stringify({items:[...items],ringGiven:given,flowers,brokenWindow,courtyardUnlocked,cellsUnlocked,isolationUnlocked})); } catch {}
     sync();
+  }
+  function unlockIsolation() {
+    if (isolationUnlocked) return true;
+    if (!items.delete('isolationKey')) return false;
+    isolationUnlocked=true;
+    save();
+    return true;
+  }
+  function unlockCells() {
+    if (cellsUnlocked) return true;
+    if (!items.delete('cellKey')) return false;
+    cellsUnlocked=true;
+    save();
+    return true;
   }
   function unlockCourtyard() {
     if (courtyardUnlocked) return true;
@@ -217,6 +254,8 @@ const inventory = (() => {
     pickDandelion, pickedFlowerX:()=>flowers[room],
     breakWindow, brokenWindow:()=>brokenWindow,
     brickFound:()=>brokenWindow!==null || items.has('brick'),
+    unlockIsolation, isolationUnlocked:()=>isolationUnlocked,
+    unlockCells, cellsUnlocked:()=>cellsUnlocked,
     unlockCourtyard, courtyardUnlocked:()=>courtyardUnlocked,
     installBelt, giveBread, giveRing, ringFound:()=>given || items.has('annualRing'),
     deselect:()=>select(null),

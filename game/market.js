@@ -76,7 +76,7 @@ function nextLine(target) {
   target.last = line;
   return line;
 }
-let frame, previous, pointer, punchUntil = 0, flash, speech;
+let frame, previous, pointer, hoveredPoint, punchUntil = 0, flash, speech;
 let lastAction=0;
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
@@ -130,6 +130,7 @@ async function openMarket() {
     location.replace('#kirchplatz');
     return;
   }
+  clearHover();
   const from = room;
   room = Object.hasOwn(rooms, next) ? next : '';
   if (room==='partybad' && from!==room) partyRadio.enter();
@@ -241,10 +242,114 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
 window.addEventListener('blur', () => { keys.clear(); pointer = null; });
-function steer(e) {
+function canvasPoint(e) {
   const box = canvas.getBoundingClientRect();
-  pointer = { x: (e.clientX - box.left) * canvas.width / box.width,
+  return { x: (e.clientX - box.left) * canvas.width / box.width,
     y: (e.clientY - box.top) * canvas.height / box.height };
+}
+function steer(e) { pointer=canvasPoint(e); }
+function refreshHover(){
+  if(!hoveredPoint)return;
+  const {x,y}=hoveredPoint;
+  const hand=partyRadio.active()
+    ? x>=1310 && y>=840
+    : (!hollow.busy() && !(room==='obstgarten' && gardenScene.busy()) && targetAction(hoveredPoint,true));
+  const cursor=hand ? 'pointer' : '';
+  if(canvas.style.cursor!==cursor)canvas.style.cursor=cursor;
+}
+function clearHover(){
+  if(hoveredPoint)canvas.style.cursor='';
+  hoveredPoint=null;
+}
+canvas.onpointerleave=clearHover;
+// Use the same targets for the hand cursor and the click, without running actions on hover.
+function targetAction(target,probe=false){
+  if (room==='wurst') {
+    const item=deliTargets.find(o=>Math.abs(o.x-target.x)<o.width && target.y>o.top && target.y<o.bottom);
+    if (item) {
+      if(probe)return true;
+      const face=player.x>item.x?-1:1;
+      pointer={x:item.x-face*65,y:805,face,onArrival:punch};
+      return true;
+    }
+  }
+  if (room==='kruste') {
+    const {x,y}=target;
+    if (x>236 && x<401 && y>352 && y<503) {
+      if(probe)return true;
+      approach(315,779,()=>{
+        speech={text:'Bananen-Schoko-Muffins. Fast wie meine!',x:315,y:345,until:performance.now()+2400};
+      });
+      return true;
+    }
+    const item=bakeryTargets.find(obj=>obj.contains?.(x,y));
+    if (item) {
+      if(probe)return true;
+      const face=player.x>item.x ? -1 : 1;
+      pointer={x:item.x-face*65,y:773,face,onArrival:punch};
+      return true;
+    }
+  }
+  if (room==='wohnzimmer' && livingRoom.busy())return !probe;
+  if (room==='eingang' && brickFlight) return !probe;
+  if (room!=='einbruch' && pickDandelion(target.x,target.y,probe)) return true;
+  if (room==='markt') {
+    const bird=birds.find(([obj,outline])=>{
+      if (!obj.toLocal) return false;
+      const {x,y}=obj.toLocal.transformPoint(target);
+      return ctx.isPointInPath(outline,x,y);
+    })?.[0];
+    if (bird) {
+      if(probe)return true;
+      const feed=bird===charlie && !chapters.pitOpen();
+      const approach={x:bird.x-65,y:614,face:1,onArrival:feed?feedCharlie:punch};
+      // Coming from the yard, go around the left end of the market stalls.
+      if (player.y<574) {
+        const corner={x:700,y:614,onArrival:()=>{pointer=approach}};
+        pointer=player.x>=733 ? {x:700,y:466,onArrival:()=>{pointer=corner}} : corner;
+      } else pointer=approach;
+      return true;
+    }
+  }
+  if (room==='obstgarten' && gardenScene.basketClick(target.x,target.y,probe)) return true;
+  if (room==='obstgarten' && gardenScene.benchClick(target.x,target.y,probe)) return true;
+  if (room==='obstgarten' && target.x>1235 && target.x<1525 && target.y>538 && target.y<721) {
+    if(probe)return true;
+    pointer={x:1450,y:710,face:-1,onArrival:punch};
+    return true;
+  }
+  if (room==='rathaus' && Math.abs(target.x-1521)<49 && target.y>504 && target.y<635) {
+    if(probe)return true;
+    const face=player.x>1521 ? -1 : 1;
+    pointer={x:1521-face*74,y:709,face,onArrival:punch};
+    return true;
+  }
+  if (room==='rathaus' && target.x>994 && target.x<1110 && target.y>412 && target.y<494) {
+    if(probe)return true;
+    const face=player.x>1052 ? -1 : 1;
+    pointer={x:1052-face*65,y:711,face,onArrival:punch};
+    return true;
+  }
+  const item=room==='markt' && breakables.find(obj=>obj.hit===-Infinity &&
+    Math.abs(target.x-obj.x)<(obj===basket?63:34) &&
+    (obj===basket ? target.y>730 && target.y<850 : target.y>302 && target.y<433) &&
+    Math.hypot(Math.abs(player.x-obj.x)-65,player.y-obj.y)<85);
+  if (item) {
+    if(probe)return true;
+    player.face=player.x>item.x ? -1 : 1;
+    return true;
+  }
+  if(interactAt(target.x,target.y,probe))return true;
+  if (room==='gasse') {
+    const bin=nearestBin(target.x);
+    if (Math.abs(target.x-bin.x)<52 && target.y>(bin===raccoon?350:395) && target.y<515) {
+      if(probe)return true;
+      const face=player.x<bin.x ? 1 : -1;
+      streetCrew.route({x:bin.x-face*70,y:540,face});
+      return true;
+    }
+  }
+  return false;
 }
 canvas.onpointerdown = e => {
   if (chapters.ednaRoom(room)) lastAction=performance.now();
@@ -261,91 +366,24 @@ canvas.onpointerdown = e => {
   }
   const target=pointer;
   pointer=null;
-  if (room==='wurst') {
-    const item=deliTargets.find(o=>Math.abs(o.x-target.x)<o.width && target.y>o.top && target.y<o.bottom);
-    if (item) {
-      const face=player.x>item.x?-1:1;
-      pointer={x:item.x-face*65,y:805,face,onArrival:punch};
-      return;
-    }
-  }
-  if (room==='kruste') {
-    const {x,y}=target;
-    if (x>236 && x<401 && y>352 && y<503) {
-      approach(315,779,()=>{
-        speech={text:'Bananen-Schoko-Muffins. Fast wie meine!',x:315,y:345,until:performance.now()+2400};
-      });
-      return;
-    }
-    const item=bakeryTargets.find(obj=>obj.contains?.(x,y));
-    if (item) {
-      const face=player.x>item.x ? -1 : 1;
-      pointer={x:item.x-face*65,y:773,face,onArrival:punch};
-      return;
-    }
-  }
-  if (room==='wohnzimmer' && livingRoom.busy())return;
-  if (room==='eingang' && brickFlight) return;
-  if (room!=='einbruch' && pickDandelion(target.x,target.y)) return;
-  if (room==='markt') {
-    const bird=birds.find(([obj,outline])=>{
-      if (!obj.toLocal) return false;
-      const {x,y}=obj.toLocal.transformPoint(target);
-      return ctx.isPointInPath(outline,x,y);
-    })?.[0];
-    if (bird) {
-      const feed=bird===charlie && !chapters.pitOpen();
-      const approach={x:bird.x-65,y:614,face:1,onArrival:feed?feedCharlie:punch};
-      // Coming from the yard, go around the left end of the market stalls.
-      if (player.y<574) {
-        const corner={x:700,y:614,onArrival:()=>{pointer=approach}};
-        pointer=player.x>=733 ? {x:700,y:466,onArrival:()=>{pointer=corner}} : corner;
-      } else pointer=approach;
-      return;
-    }
-  }
-  if (room==='obstgarten' && gardenScene.basketClick(target.x,target.y)) return;
-  if (room==='obstgarten' && gardenScene.benchClick(target.x,target.y)) return;
-  if (room==='obstgarten' && target.x>1235 && target.x<1525 && target.y>538 && target.y<721) {
-    pointer={x:1450,y:710,face:-1,onArrival:punch};
-    return;
-  }
-  if (room==='rathaus' && Math.abs(target.x-1521)<49 && target.y>504 && target.y<635) {
-    const face=player.x>1521 ? -1 : 1;
-    pointer={x:1521-face*74,y:709,face,onArrival:punch};
-    return;
-  }
-  if (room==='rathaus' && target.x>994 && target.x<1110 && target.y>412 && target.y<494) {
-    const face=player.x>1052 ? -1 : 1;
-    pointer={x:1052-face*65,y:711,face,onArrival:punch};
-    return;
-  }
-  const item=room==='markt' && breakables.find(obj=>obj.hit===-Infinity &&
-    Math.abs(target.x-obj.x)<(obj===basket?63:34) &&
-    (obj===basket ? target.y>730 && target.y<850 : target.y>302 && target.y<433) &&
-    Math.hypot(Math.abs(player.x-obj.x)-65,player.y-obj.y)<85);
-  if (item) {
-    player.face=player.x>item.x ? -1 : 1;
-    return;
-  }
-  if (interactAt(target.x,target.y)) return;
+  if(targetAction(target))return;
   // Stop at the foot of the stairs when the clicked step is above the walkable area.
   if (room==='eingang' && target.x>=606 && target.x<=1066 && target.y>537) {
     target.y=Math.max(target.y,660);
   }
   pointer=target;
   if (room==='gasse') {
-    const bin=nearestBin(pointer.x);
-    if (Math.abs(pointer.x-bin.x)<52 && pointer.y>(bin===raccoon?350:395) && pointer.y<515) {
-      const face=player.x<bin.x ? 1 : -1;
-      streetCrew.route({x:bin.x-face*70,y:540,face});
-      return;
-    }
     streetCrew.route(target);
   }
   canvas.setPointerCapture(e.pointerId);
 };
-canvas.onpointermove = e => { if (canvas.hasPointerCapture(e.pointerId)) steer(e); };
+canvas.onpointermove = e => {
+  if(canvas.hasPointerCapture(e.pointerId))steer(e);
+  if(e.pointerType!=='touch' && room && !['hafen','kirchplatz','provence','box','traum'].includes(room)){
+    hoveredPoint=canvasPoint(e);
+    refreshHover();
+  }
+};
 canvas.onpointercancel = () => { pointer = null; };
 canvas.onpointerup = () => { if (room==='provence' || room==='box') pointer=null; };
 canvas.ondblclick = e => {
@@ -1114,6 +1152,7 @@ function leaves(now) {
 }
 
 function draw(now) {
+  refreshHover();
   const dt = Math.min((now-previous)/1000,0.04);
   previous = now;
   const down = (a,b) => Number(keys.has(a)||keys.has(b));

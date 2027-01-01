@@ -16,9 +16,10 @@ const snackVan=(()=>{
     started=performance.now();
     slapped=shut=false;
   }
-  function click(x,y){
-    if(started!==null)return true;
+  function click(x,y,probe=false){
+    if(started!==null)return !probe;
     if(closed||x<475||x>1195||y>620||y<(x>726&&x<960?128:260))return false;
+    if(probe)return true;
     pointer={x:785,y:655,face:1,onArrival:begin};
     return true;
   }

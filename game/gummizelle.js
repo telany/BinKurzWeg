@@ -13,7 +13,7 @@ const cellVisit=(()=>{
   const stare=[
     ['', '',1300],
     ['Harvey','Redet deine auch mit dir?'],
-    ['Telany','Ja. Aber sie hört nicht zu.'],
+    ['Telany','Jaaaah. Abähr sie hört nich tzu.'],
     ['Tanya','Was?',1500]
   ];
   let lines,index,until,closeAt;
@@ -37,10 +37,10 @@ const cellVisit=(()=>{
     index++;
     return true;
   }
-  function click(x,y){
-    if(advance())return true;
-    if(x>=890&&x<=1095&&y>=360&&y<=798)return start(edna);
-    if(x>=617&&x<=726&&y>=643&&y<=799)return start(harvey);
+  function click(x,y,probe=false){
+    if(probe ? lines : advance())return true;
+    if(x>=890&&x<=1095&&y>=360&&y<=798)return probe || start(edna);
+    if(x>=617&&x<=726&&y>=643&&y<=799)return probe || start(harvey);
     return false;
   }
   function use(){

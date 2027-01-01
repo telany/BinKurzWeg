@@ -61,13 +61,16 @@ const streetCrew=(()=>{
       pointer={...points[i],onArrival:()=>{pointer=next}};
     }
   }
-  function click(x,y){
+  function click(x,y,probe=false){
     if(x>420&&x<523&&y>779&&y<851){
+      if(probe)return true;
       route({x:567,y:825,face:-1,onArrival:punch});
     }else if(x>269&&x<451&&y>620&&y<833){
+      if(probe)return true;
       route({x:196,y:800,face:1,onArrival:punch});
     }else if(x>1084&&x<1377&&y>577&&y<812){
       const left=player.x<1225;
+      if(probe)return true;
       route({x:left?1023:1433,y:763,face:left?1:-1,onArrival:punch});
     }else return false;
     return true;

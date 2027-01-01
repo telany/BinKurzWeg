@@ -301,63 +301,64 @@ function approach(x,y,action,reach=155){
   return true;
 }
 
-function interactAt(x,y) {
-  if (anstalt.has(room)) return anstalt.click(x,y);
-  if (room==='traum') return dream.click(x,y);
-  if(room==='gasse'&&streetCrew.click(x,y))return true;
+function interactAt(x,y,probe=false) {
+  if (anstalt.has(room)) return anstalt.click(x,y,probe);
+  if (room==='traum') return !probe && dream.click(x,y);
+  if(room==='gasse'&&streetCrew.click(x,y,probe))return true;
   if(room==='gasse' && x>427 && x<511 && y>310 && y<508){
-    return approach(469,563,()=>{location.hash='wohnzimmer';});
+    return probe || approach(469,563,()=>{location.hash='wohnzimmer';});
   }
   if(room==='wohnzimmer' && x<192 && y>191 && y<590){
-    return approach(130,650,()=>{location.hash='gasse';});
+    return probe || approach(130,650,()=>{location.hash='gasse';});
   }
-  if(room==='wohnzimmer'&&livingRoom.click(x,y))return true;
-  if(room==='lieferhof'&&snackVan.click(x,y))return true;
+  if(room==='wohnzimmer'&&livingRoom.click(x,y,probe))return true;
+  if(room==='lieferhof'&&snackVan.click(x,y,probe))return true;
   if (room==='markt' && x>801 && x<897 && y>282 && y<402) {
-    return approach(849,466,enterTownHall);
+    return probe || approach(849,466,enterTownHall);
   }
   if (room==='rathaus' && x<256 && y>155 && y<652) {
-    return approach(190,725,()=>{location.hash='markt'});
+    return probe || approach(190,725,()=>{location.hash='markt'});
   }
   if (room==='markt' && x>1379 && x<1490 && y>320 && y<383) {
-    return approach(1390,628,()=>{location.hash='wurst';});
+    return probe || approach(1390,628,()=>{location.hash='wurst';});
   }
   if (room==='wurst' && x<217 && y>174 && y<758) {
-    return approach(115,812,()=>{location.hash='markt';});
+    return probe || approach(115,812,()=>{location.hash='markt';});
   }
   if (room==='markt' && x>346 && x<405 && y>302 && y<430) {
-    return approach(375,466,()=>{location.hash='kruste';});
+    return probe || approach(375,466,()=>{location.hash='kruste';});
   }
   if (room==='kruste' && x<204 && y>193 && y<738) {
-    return approach(119,785,()=>{location.hash='markt'});
+    return probe || approach(119,785,()=>{location.hash='markt'});
   }
   if (room==='lieferhof' && x>1230 && x<1430 && y>230 && y<550) {
-    return approach(1330,575,()=>{
+    return probe || approach(1330,575,()=>{
       if (chapters.pitOpen()) location.hash='box';
       else speech={text:'Charlie will Körnerbrot. Schau mal bei „Zur Kruste“!',x:1315,y:181,until:performance.now()+3200};
     });
   }
   if (room==='obstgarten' && x>420 && x<645 && y>300 && y<450) {
-    return approach(540,527,()=>{
+    return probe || approach(540,527,()=>{
       if (inventory.installBelt()) location.hash='provence';
       else speech={text:'Der Keilriemen fehlt! In Box 23 hängt bestimmt einer.',x:540,y:288,until:performance.now()+4000};
     });
   }
   const exit=rooms[room].exits.find(e=>exitAvailable(e)&&Math.hypot(x-e.x,y-e.y)<48);
+  if(exit && probe)return true;
   if (exit?.blocked) { exit.blocked(); return true; }
   if (exit?.to==='wald') { pointer={x:35,y:exit.y}; return true; }
   if (exit && exit.y<650) {
-    if (room==='markt' && exit.to==='lieferhof')return approach(1120,451,()=>{location.hash='lieferhof'});
-    if (room==='markt' && exit.to==='obstgarten')return approach(341,489,()=>{location.hash='obstgarten'});
+    if (room==='markt' && exit.to==='lieferhof')return probe || approach(1120,451,()=>{location.hash='lieferhof'});
+    if (room==='markt' && exit.to==='obstgarten')return probe || approach(341,489,()=>{location.hash='obstgarten'});
     // The marker can extend beyond its doorway. Use the same interaction at its centre.
     if(x!==exit.x || y!==exit.y)return interactAt(exit.x,exit.y);
   }
   if (exit) { location.hash=exit.to; return true; }
-  if (room==='einbruch') return courtyardAction(x,y);
-  if (room==='eingang') return groundsAction(x,y);
-  if (room==='empfang') return receptionAction(x,y);
+  if (room==='einbruch') return courtyardAction(x,y,probe);
+  if (room==='eingang') return groundsAction(x,y,probe);
+  if (room==='empfang') return receptionAction(x,y,probe);
   if (room!=='wald') return false;
-  if (!inventory.has('glubschi') && Math.hypot(x-spider.x,y-spider.y)<100) return approach(spider.x,812,babyTalk);
+  if (!inventory.has('glubschi') && Math.hypot(x-spider.x,y-spider.y)<100) return probe || approach(spider.x,812,babyTalk);
   return false;
 }
 
@@ -759,50 +760,51 @@ function drawBrick() {
   ctx.restore();
 }
 
-function courtyardAction(x=player.x,y=500) {
+function courtyardAction(x=player.x,y=500,probe=false) {
   const unlocked=inventory.courtyardUnlocked();
   const hasKey=inventory.has('key');
   if (keyVisible && (!arguments.length || Math.hypot(x-268,y-535)<85)) {
-    return approach(268,815,()=>{
+    return probe || approach(268,815,()=>{
       keyVisible=false;
       washStarted=null;
       inventory.add('key');
       document.querySelector('#punch').textContent='Untersuchen · Leertaste';
       courtyardSay('Tanya: Schlüssel eingesteckt! Jetzt zur Tür rechts.');
     });
-  } else if (arguments.length && pickDandelion(x,y)) {
+  } else if (arguments.length && pickDandelion(x,y,probe)) {
     return true;
   } else if (!inventory.brickFound() && (arguments.length
       ? Math.abs(x-looseBrick.x)<58 && Math.abs(y-looseBrick.y)<34
       : Math.hypot(player.x-looseBrick.x,player.y-looseBrick.y)<185)) {
-    return approach(looseBrick.x,805,()=>inventory.add('brick'));
+    return probe || approach(looseBrick.x,805,()=>inventory.add('brick'));
   } else if (!arguments.length && pickDandelion()) {
     return true;
   } else if (arguments.length && x>=405 && x<=1130 && y>player.y-410 && y<player.y && Math.abs(x-player.x)<83) {
-    courtyardSay(unlocked ? 'Lany: Die Tür rechts ist offen.'
-      : hasKey ? 'Lany: Probier den Schlüssel. Ich bleib hier unterm Arm.'
-      : 'Lany: Die Socke in der Maschine klingt verdächtig metallisch.');
+    if(probe)return true;
+    courtyardSay(unlocked ? 'Telany: Die Tüür rechts is offähn!'
+      : hasKey ? 'Telany: Probier den Schlüssel. Ich bleib untähhrm Ahhhrm.'
+      : 'Telany: Die Sockähhh klappert. Seit wann is da Metall drin?');
   } else if (x<405 && y>365 && y<730) {
-    return approach(268,815,()=>{
+    return probe || approach(268,815,()=>{
       if (unlocked) return courtyardSay('Tanya: Nur noch eine Socke. Die Tür ist ja schon offen.');
       if (!hasKey && washStarted===null) washStarted=performance.now();
-      courtyardSay(keyVisible ? 'Lany: Klick auf den Schlüssel oder drück E!'
+      courtyardSay(keyVisible ? 'Telany: Klick auf den Schlüssel odähr drück E!'
       : hasKey ? 'Tanya: Den Schlüssel hab ich. Die Socke darf bleiben.'
       : 'Tanya: Seit wann klappern Socken?');
     });
   } else if (x>1130 && y>275 && y<695) {
-    return approach(1340,815,()=>{
+    return probe || approach(1340,815,()=>{
       if (inventory.unlockCourtyard()) location.hash='eingang';
-      else courtyardSay(keyVisible ? 'Lany: Der Schlüssel steckt noch in der Maschine!'
-      : 'Lany: Abgeschlossen. Hast du schon die Wäsche durchsucht?');
+      else courtyardSay(keyVisible ? 'Telany: Der Schlüssel steckt noch in der Maschinähhh!'
+      : 'Telany: Tzu! Hast du die Wäschähhh schon durchsucht?');
     });
   } else if (y>150 && y<330 && x>185 && x<610) {
-    return approach(422,810,()=>courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?'));
+    return probe || approach(422,810,()=>courtyardSay('Tanya: Eine Ringelsocke. Wo ist denn die zweite?'));
   } else if (y>350 && y<630) {
-    return approach(clamp(x,115,1510),810,()=>courtyardSay(unlocked ? 'Lany: Rechts geht’s raus!'
-      : hasKey ? 'Lany: Mit dem Schlüssel kommen wir rechts raus.'
+    return probe || approach(clamp(x,115,1510),810,()=>courtyardSay(unlocked ? 'Telany: Rechts geht’s raaauhs!'
+      : hasKey ? 'Telany: Mit dem Schlüssel kommähn wir rechts raus.'
       : x<780 ? 'Tanya: OLF war zehnmal hier. Wie kam der wieder raus?'
-      : 'Lany: Du wolltest hier unbedingt rein. Jetzt such in der Maschine!'));
+      : 'Telany: Du wolltest rein! Jetzt guck in die Maschinähhh!'));
   } else return false;
   pointer=null;
   return true;
@@ -854,13 +856,13 @@ function blockedGarden() {
 }
 const groundsLines={
   bin:['Tanya: Alles Negative muss weg. Soll ich dich da reinstecken, Einhörnchen?',
-    'Lany: Trau dich!'],
+    'Telany: Trau dich. Ich glitzähhr auch im Müll.'],
   door:['Tanya: Wir wollen ausbrechen. Muss ich dafür erst mal rein?',
-    'Lany: Klingel doch. Vielleicht lassen sie uns draußen.'],
+    'Telany: Klingähhl doch. Vielleicht lassähn sie uns draußen.'],
   sheep:['Tanya: Datsch? Bist du hier das Wachschaf?',
-    'Lany: Seit drei Nächten. Es zählt sich ständig selbst und schläft ein.'],
-  tower:['Tanya: Die Uhr geht falsch.', 'Lany: Die geht wenigstens. Wir stehen hier immer noch.'],
-  lany:['Lany: Ich hab einen Fluchtplan. Siehst du den Weg hinter dem Schaf?',
+    'Telany: Seit drei Nächtähn. Es zählt sich selbst und schläft ein.'],
+  tower:['Tanya: Die Uhr geht falsch.', 'Telany: Die geht wenigstens. Wir schtehähn hier immer noch.'],
+  lany:['Telany: Fluchtplaaahn! Siehst du den Weg hinterm Schaahf?',
     'Tanya: Ja. Aber erklär das mal dem Schaf.'],
 };
 
@@ -871,8 +873,11 @@ const asylumWindows=[
 ];
 let brickFlight=null;
 
+function brickTarget(x,y) {
+  return asylumWindows.find(w=>Math.hypot(w.x-x,(w.y-y)*.68)<36);
+}
 function throwBrick(x,y) {
-  const target=asylumWindows.find(w=>Math.hypot(w.x-x,(w.y-y)*.68)<36);
+  const target=brickTarget(x,y);
   if (!target) {
     inventory.notify('Nur die beiden Fenster direkt neben der Tür.');
     return;
@@ -909,7 +914,7 @@ function drawWindowDamage(now) {
     inventory.breakWindow(flight.target.id);
     showWindowHint();
     if (soundSlider.valueAsNumber) playClip('burst',1.45);
-    courtyardSay('Lany: Ich hätte erst mal geklopft.');
+    courtyardSay('Telany: Ich hätt erst mal ans Fähnztahhh geklopft.');
   }
   const pane=brokenPane();
   if (!pane) return;
@@ -968,37 +973,38 @@ function enterWindow() {
 }
 
 let landingStart=-Infinity, leftByFrontDoor=false;
-function receptionAction(x=player.x,y=485) {
-  if (x<350 && y<610) return approach(209,821,()=>{location.hash='eingang'});
+function receptionAction(x=player.x,y=485,probe=false) {
+  if (x<350 && y<610) return probe || approach(209,821,()=>{location.hash='eingang'});
   else if (Math.hypot(x-768,y-542)<65) {
-    return approach(768,839,()=>{
+    return probe || approach(768,839,()=>{
       if (soundSlider.valueAsNumber) playClip('desk-bell');
-      courtyardSay('Lany: Zwei neue Patienten. Einer davon waschbar.');
+      courtyardSay('Telany: Tzwei neue Patientähn. Einähhr davon waschbaaahr.');
     });
   } else if (x>1120 && x<1470 && y>235 && y<742) {
     // The front door opens from the inside only.
-    return approach(1297,825,()=>{leftByFrontDoor=true;location.hash='eingang'});
+    return probe || approach(1297,825,()=>{leftByFrontDoor=true;location.hash='eingang'});
   } else if (x>=1500 && (!arguments.length || y>=285)) {
-    return approach(1550,818,()=>{location.hash='treppenhaus'});
+    return probe || approach(1550,818,()=>{location.hash='treppenhaus'});
   }
   return false;
 }
 
-function groundsAction(x=player.x,y=500) {
-  if (brickFlight || performance.now()-kickStart<kickDuration) return true;
+function groundsAction(x=player.x,y=500,probe=false) {
+  if (brickFlight || performance.now()-kickStart<kickDuration) return !probe;
   const pane=brokenPane();
   if (arguments.length && pane && Math.hypot(x-pane.x,(y-pane.y)*.75)<42) {
-    enterWindow();
+    if(!probe)enterWindow();
     return true;
   }
   if (inventory.selected()==='brick') {
+    if(probe)return !!brickTarget(x,y);
     if (arguments.length) throwBrick(x,y);
     else throwBrick(asylumWindows[1].x,asylumWindows[1].y);
     return true;
   }
   let topic;
   if (arguments.length && Math.abs(x-player.x)<78 && y>player.y-360 && y<player.y-40) topic='lany';
-  else if (x>sheepLimit && y>708) { blockedGarden(); return true; }
+  else if (x>sheepLimit && y>708) { if(!probe)blockedGarden(); return true; }
   else if (y>743) return false;
   else if (x<370 && y>455) topic='bin';
   else if (arguments.length ? x>1286 && x<1418 && y>507 && y<708 : x>1180) topic='sheep';
@@ -1007,9 +1013,9 @@ function groundsAction(x=player.x,y=500) {
   else if (x>=763 && x<=909 && y>=395 && y<=537) topic='door';
   else return false;
   if(topic==='bin' || topic==='door' || topic==='tower'){
-    return approach(topic==='bin'?234:topic==='tower'?1190:836,810,()=>respondOutside(topic));
+    return probe || approach(topic==='bin'?234:topic==='tower'?1190:836,810,()=>respondOutside(topic));
   }
-  return respondOutside(topic);
+  return probe || respondOutside(topic);
 }
 
 function respondOutside(topic){
@@ -1142,7 +1148,7 @@ const flowerSpots={
   ]
 };
 
-function pickDandelion(x=player.x,y=player.y) {
+function pickDandelion(x=player.x,y=player.y,probe=false) {
   if (!flowerSpots[room] || inventory.pickedFlowerX()!=null) return false;
   if (room==='eingang' && (brickFlight || inventory.selected()==='brick' || performance.now()-kickStart<kickDuration)) return false;
   let nearest=null, distance=arguments.length ? 28 : 225;
@@ -1154,6 +1160,7 @@ function pickDandelion(x=player.x,y=player.y) {
     }
   }
   if (nearest===null) return false;
+  if(probe)return true;
   pointer=null;
   groundsTopic='';
   // Use the floor below the flower and avoid the automatic exits on the lawn.
@@ -1266,7 +1273,7 @@ function drawKick(sheet,age) {
   ctx.drawImage(sheet,0,0,470,1024,-265,-995,470,1024);
 }
 
-function drawDuo(now,pose) {
+function drawDuo(now,pose,jump=0,reach=0) {
   const {x,y,face}=player;
   const sheet=picture('tanya-telany');
   const scale=(385+(y-755)*0.45)/955;
@@ -1281,12 +1288,32 @@ function drawDuo(now,pose) {
   ctx.save();
   // Drop from the inside sill to the floor, feet first.
   ctx.translate(x-155*(1-landing),y-260*(1-landing*landing)-55*Math.sin(Math.PI*landing));
+  if(jump){ctx.translate(23*jump,-47*jump);ctx.rotate(.12*jump);}
   ctx.rotate(.21*(1-landing));
   ctx.scale(-face*scale,scale);
   if (sheet.naturalWidth) {
     if (kicking) drawKick(sheet,age);
     if(kicking||landing<1||speech.until>now||pointer||inventory.active())lastAction=now;
     const space=face>0?1672-x:x;
+    if(reach){
+      // Bend the free arm back up towards the shower valve, behind the dress.
+      ctx.save();
+      ctx.translate(-265,-995);
+      const handX=152+((856-x)/scale+265-152)*reach;
+      const handY=607+((527-y)/scale+995-607)*reach;
+      const elbowX=171-62*reach,elbowY=483-36*reach;
+      ctx.lineCap=ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(201,365);ctx.lineTo(elbowX,elbowY);ctx.lineTo(handX,handY);
+      ctx.strokeStyle='#120e12';ctx.lineWidth=44;ctx.stroke();
+      ctx.strokeStyle='#40373d';ctx.lineWidth=32;ctx.stroke();
+      ctx.translate(handX,handY);ctx.rotate(Math.atan2(handY-elbowY,handX-elbowX)-Math.PI/2);
+      const hand=new Path2D('M-16 -2 Q-25 43 -5 47 Q12 47 15 21 L19 7 L14 -3Z');
+      ctx.fillStyle='#ffdab4';ctx.fill(hand);
+      ctx.strokeStyle='#120e12';ctx.lineWidth=6;ctx.stroke(hand);
+      ctx.stroke(new Path2D('M4 20 Q0 37 8 38'));
+      ctx.restore();
+      ctx.clip(new Path2D('M-300 -1100H400V100H-300V-326H-100L-69 -574H-300Z'));
+    }
     inspection.draw(sheet,now,frame,kicking,space>335*scale?now-lastAction:0);
   }
   ctx.restore();

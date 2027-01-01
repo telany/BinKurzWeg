@@ -50,7 +50,7 @@ const anstalt=(()=>{
     zelt:['Zimmer 103'],
     gitter:['Wachflur','wache zellenflur'],
     wache:['Wachraum','wachwc'],
-    wachwc:['Personaltoilette'],
+    wachwc:['Personal-WC und Medikamentenzimmer'],
     zellenflur:['Zellenflur','behandlung isolation gummizelle schluessel kammer'],
     gummizelle:['Gummizelle'],
     isolation:['Isolierzimmer'],
@@ -121,7 +121,7 @@ const anstalt=(()=>{
     heizung:[188,488,1505],werkstatt:[182,1515],wartung:[126,1543],
     station:[146,438,1275,1532],patienten:[145,427,1266,1530],zimmer1:[211],
     zimmer2:[190],badflur:[152,429,1242,1510],bad:[166,1490],
-    partybad:[180],schlafsaal:[155],waesche:[173,491],
+    partybad:[188],schlafsaal:[155],waesche:[173,491],
     lift:[204,516,1496],telefon:[197,530,1504],fernsehen:[134,387,1518],
     spielrunde:[128],zelt:[179],
     malzimmer:[197],gitter:[175,473,1484],wache:[192,1485],
@@ -146,6 +146,8 @@ const anstalt=(()=>{
       const [foot,cx,cy,left,top,right,bottom]=id==='treppenhaus'?stairs[door.to]:
         [x,Math.max(145,Math.min(1527,x)),plan[id].level===5?308:162,x-128,190,x+128,762];
       Object.assign(door,{foot,cx,cy,left,top,right,bottom,vent:id==='schacht'||door.to==='schacht'});
+      if(id==='wachwc')Object.assign(door,{left:80,right:316,top:202,bottom:800});
+      if(id==='partybad')Object.assign(door,{left:84,right:292,top:238,bottom:716});
       if(id==='zellenflur'){
         Object.assign(door,{left:x-114,right:x+114,top:254,bottom:770,cy:201});
       }
@@ -170,6 +172,7 @@ const anstalt=(()=>{
     rooms[id]={name,entries,start:[id==='treppenhaus'?815:doors[0].foot,852,1],exits:[]};
     rooms[id].art=id==='treppenhaus'?id:id+'.webp';
   }
+  rooms.kammer.start=rooms.kammer.entries.zellenflur=[395,843,1];
   rooms.zelt.start=rooms.zelt.entries.telefon=[410,843,1];
   rooms.schacht.start=rooms.schacht.entries.gedenken;
   rooms.gummizelle.start=rooms.gummizelle.entries.schacht=[410,843,1];
@@ -181,6 +184,23 @@ const anstalt=(()=>{
   const tour=new URLSearchParams(location.search).get('rundgang')==='1';
   function go({to}){
     pointer=null;
+    if(room==='gitter' && to==='zellenflur' && !inventory.cellsUnlocked()){
+      if(!inventory.unlockCells()){
+        courtyardSay('Tanya: Abgeschlossen. Wer bewacht denn hier die Schlüssel?');
+        return;
+      }
+      gateOpened=performance.now();
+      courtyardSay('Tanya: Na bitte. Der Weg ist frei!');
+      return;
+    }
+    if(((room==='zellenflur' && to==='isolation') || (room==='isolation' && to==='zellenflur')) && !inventory.isolationUnlocked()){
+      if(!inventory.unlockIsolation()){
+        courtyardSay('Tanya: Abgeschlossen. Der Schlüssel hängt bestimmt im Wachraum.');
+        return;
+      }
+      courtyardSay('Tanya: Aufgeschlossen. So viel zum Thema Isolation.');
+      return;
+    }
     if(room==='zellenflur' && to==='gummizelle'){
       courtyardSay('Tanya: Abgeschlossen. Ich hör da jemanden …');
       return;
@@ -201,7 +221,36 @@ const anstalt=(()=>{
     }
     return best;
   }
+  function takeDuck(){
+    if(room!=='bad'||inventory.has('rubberDuck'))return;
+    inventory.add('rubberDuck');
+    courtyardSay('Tanya: Du kommst mit. Aber keinen Pieps!');
+  }
+  const treatmentChair={
+    outline:new Path2D('M401 384H501V442L535 451L589 553L590 516L698 493V531L667 539V557L718 582L784 666L774 696L691 706L627 653V693L687 717V741H469V711L535 693L543 663L494 677L465 610L430 595L436 550L403 464L427 443L400 429Z'),
+    lines:[
+      'Einmal bitte eine Lobotomie. Danke.',
+      'Ich wollte nur die Spitzen schneiden lassen.',
+      'Telany, wenn ich gleich „Aaaah“ sage, ziehst du den Stecker.',
+      'Oh, mit Fußstütze. Ist das schon privat?',
+      'Kann ich die peinlichen Erinnerungen einzeln abwählen?'
+    ]
+  };
+  function inspectChair(){
+    player.face=player.x>585 ? -1 : 1;
+    courtyardSay('Tanya: '+nextLine(treatmentChair));
+    return true;
+  }
   function use(){
+    if(room==='behandlung'&&player.x>=980&&player.x<=1345)return toggleMachine();
+    if(room==='behandlung'&&player.x>=399&&player.x<=791)return inspectChair();
+    if(room==='wache'&&Math.abs(player.x-953)<75){
+      const key=boardKeys.find(onBoard);
+      if(key)return takeKey(key);
+    }
+    if(room==='wache'&&Math.abs(player.x-1110)<125)return cabinet.use();
+    if(room==='wache'&&Math.abs(player.x-496)<104)return deskFan.toggle();
+    if(room==='bad'&&!inventory.has('rubberDuck')&&Math.abs(player.x-805)<145)return takeDuck();
     if(room==='partybad'&&partyRadio.near())return partyRadio.start();
     if(room==='gummizelle'&&cellVisit.use())return;
     if(room==='telefon'&&player.x>=610&&player.x<=805)return guardTalk();
@@ -209,7 +258,7 @@ const anstalt=(()=>{
     const d=nearest();
     if(d)return go(d);
     if(room==='zimmer1'&&roommates.use())return;
-    if(!pickDandelion()) courtyardSay('Lany: Stell dich mal vor einen der Durchgänge.');
+    if(!pickDandelion()) courtyardSay('Telany: Schtell dich mal vor einen der Durchgängähhh.');
   }
   let guardTurn=0,guardAt=-Infinity;
   const guardLines=[
@@ -218,7 +267,7 @@ const anstalt=(()=>{
     'Tanya: Warte. Ich kenn das Passwort. Alle meine E…',
     'DROGGELBECHER!',
     'Tanya: … schwimmen auf dem See.',
-    'Lany: Das macht dann 500 Kanalpunkte.',
+    'Telany: Das macht dann 500 Kanahlpunktähhh.',
     'Droggelbecher.'
   ];
   function guardTalk(){
@@ -282,28 +331,310 @@ const anstalt=(()=>{
   }
   const toilets={
     wachwc:{
-      targets:[[790,604,961,798],[744,239,930,356],[919,264,966,545]],
-      handle:[941,489,534],lid:[874,630,74,16]
+      targets:[[728,623,876,798],[704,239,884,350],[872,260,910,541]],
+      handle:[891,488,534],lid:[800,641,70,15]
     },
     bad:{
       targets:[[1114,557,1268,735],[1114,226,1291,350],[1282,260,1328,485]],
       handle:[1304,417,475],lid:[1191,577,64,14]
     }
   };
-  function click(x,y){
-    if(room==='partybad'&&partyRadio.hit(x,y))return approach(1256,843,partyRadio.start);
-    if(room==='telefon'&&x>=605&&x<=800&&y>=275&&y<=798)return guardTalk();
-    if(room==='zelt'&&x>=1090&&x<=1320&&y>=310&&y<=665)return audience();
-    if(toilets[room]?.targets.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)){
+  const showers=[
+    [506,312,448,525,'Hier kommt nur heiße Luft.'],
+    [721,331,661,526,'Die hat wohl heute frei.'],
+    [918,347,856,527,null],
+    [1085,363,1022,529,'Ein Tropfen. Für uns beide?'],
+    [1233,374,1176,532,'Die letzte Dusche macht das Licht aus. Oder auch nicht.']
+  ];
+  let sprayedAt=-Infinity,poppedAt=-Infinity;
+  function turnShower([,,,,line]){
+    player.face=-1;
+    if(line)return courtyardSay('Tanya: '+line);
+    sprayedAt=performance.now();
+    player.stunnedUntil=sprayedAt+990;
+    if(soundSlider.valueAsNumber)playClip('water',.85);
+    courtyardSay('Tanya: Iiiih! Kalt, kalt, kalt!');
+  }
+
+  function popBalloon(){
+    poppedAt=performance.now();
+    if(!soundSlider.valueAsNumber)return;
+    // A sharp tear followed by the short, falling resonance of the latex.
+    const bus=gameAudio.sound(), ac=bus.context;
+    ac.resume();
+    const buffer=ac.createBuffer(1,Math.ceil(ac.sampleRate*.18),ac.sampleRate);
+    const data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++){
+      const t=i/ac.sampleRate;
+      data[i]=.32*(Math.random()*2-1)*Math.exp(-95*t)
+        +.36*Math.sin(2*Math.PI*(110*t+5*(1-Math.exp(-116*t))))*Math.exp(-38*t);
+    }
+    const source=ac.createBufferSource();
+    source.buffer=buffer;
+    source.connect(bus);
+    source.start();
+  }
+
+  function drawBalloon(c,bg,now){
+    if(!Number.isFinite(poppedAt))return;
+    c.save();
+    // Restore the wall and floor separately along their sloping joint.
+    c.save();
+    c.clip(new Path2D('M1088 612H1155V649L1088 651Z'));
+    c.drawImage(bg,1027,614,67,42,1088,612,67,42);
+    c.restore();
+    c.save();
+    c.clip(new Path2D('M1088 649L1158 647V680H1108L1103 673L1088 665Z'));
+    c.drawImage(bg,1018,654,70,22,1088,647,70,33);
+    c.restore();
+    c.strokeStyle='#21161d';c.lineWidth=2;
+    c.stroke(new Path2D('M1087 650L1159 648'));
+    const t=Math.max(0,(now-poppedAt)/600);
+    c.translate(1122,647);
+    if(t<.24){
+      c.beginPath();
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI/12,r=(i%2?19:45)*(1+2*t);
+        c.lineTo(r*Math.cos(a),r*Math.sin(a));
+      }
+      c.fillStyle='#fff4bf';c.fill();
+    }
+    for(let i=0;i<8;i++){
+      const u=Math.min(1,t),a=i*2.4;
+      c.save();
+      c.translate(Math.cos(a)*(10+62*u),Math.min(29+8*Math.sin(a),-u*(75+65*Math.sin(a))+190*u*u));
+      c.rotate(a+u*7);
+      c.fillStyle=i%2?'#ff88a5':'#bd436c';c.strokeStyle='#33182a';c.lineWidth=1.6;
+      const scrap=new Path2D('M-6 0Q-3 -5 5 -2L3 3Z');
+      c.fill(scrap);c.stroke(scrap);c.restore();
+    }
+    c.restore();
+  }
+
+  function drawSpray(age,bg){
+    const [,,vx,vy]=showers[2];
+    ctx.save();
+    ctx.translate(vx,vy);
+    ctx.rotate(1.3*clamp(Math.min(age/150,(900-age)/190),0,1));
+    ctx.beginPath();ctx.arc(0,0,14,0,7);ctx.clip();
+    ctx.drawImage(bg,vx-15,vy-15,30,30,-15,-15,30,30);
+    ctx.restore();
+    ctx.save();ctx.lineCap='round';
+    for(let i=0;i<22;i++){
+      const u=(i-10.5)/10.5;
+      for(let k=0;k<6;k++){
+        const elapsed=age-115-(i*47%79)-k*94;
+        if(elapsed<0||elapsed>340)continue;
+        const t=elapsed/340;
+        ctx.strokeStyle=i%2?'#efffffdb':'#83d6f7bb';
+        ctx.lineWidth=i%3?2:3;
+        ctx.beginPath();
+        ctx.moveTo(918+u*(24+55*t),346+430*t*t);
+        ctx.lineTo(918+u*(25+55*t),352+430*t*t+30*t);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  const staffRemarks=[
+    {left:1139,top:491,right:1223,bottom:605,stand:1034,line:'Abgeschlossen. Sogar das Schloss trägt einen Gürtel.'},
+    {left:1351,top:390,right:1412,bottom:517,stand:1250,line:'Hier steht: „Schlüssel nach Gebrauch einschließen.“'},
+    {left:952,top:187,right:1409,bottom:787,stand:1034,line:'Die ganze Apotheke auf dem Klo. Praktisch bei Nebenwirkungen.'},
+    {left:328,top:353,right:431,bottom:446,line:'Die Mütze hat heute Sitzwache.'},
+    {left:657,top:474,right:745,bottom:640,line:'Zwei Streifen. Schon wieder ein Vorgesetzter.'},
+    {left:555,top:461,right:626,bottom:499,line:'Die Seife riecht nach Krankenhaus. Woher wohl?'},
+    {left:860,top:563,right:930,bottom:628,line:'Das einzige Rezept hier, das man abreißen darf.'}
+  ];
+  const hallRemarks=[
+    {left:728,top:439,right:792,bottom:613,line:'Das Handtuch hat zwei Streifen. Wer hat das denn befördert?'},
+    {left:984,top:490,right:1046,bottom:535,line:'Die Seife ist noch originalverpackt. In Staub.'}
+  ];
+  const bathRemarks=[
+    {left:328,top:451,right:413,bottom:612,line:'Das Handtuch kann man an die Wand lehnen.'},
+    {left:392,top:368,right:442,bottom:414,line:'Die Seife hat schon mehr Löcher als mein Alibi.'},
+    {left:1266,top:493,right:1354,bottom:592,line:'Zweilagig. Hier muss die Privatstation sein.'}
+  ];
+  const boardKeys=[
+    {id:'cellKey',used:()=>inventory.cellsUnlocked(),x:1083,y:308,sx:0,angle:-.09,
+      line:'„Zellenflur“. Gut, dass hier alles streng geheim ist.'},
+    {id:'isolationKey',used:()=>inventory.isolationUnlocked(),x:947,y:314,sx:192,angle:.07,
+      line:'„Isolierzimmer“. Für den Fall, dass ich mal meine Ruhe brauche.'}
+  ];
+  const onBoard=key=>!key.used()&&!inventory.has(key.id);
+  function takeKey(key){
+    if(!onBoard(key))return;
+    player.face=player.x>key.x?-1:1;
+    inventory.add(key.id);
+    courtyardSay('Tanya: '+key.line);
+  }
+  function drawKeys(bg){
+    const sheet=picture('wachschluessel.webp');
+    for(const key of boardKeys){
+      const {x,y,sx,angle}=key;
+      // Remove the painted tag below each peg, leaving a bare hook after pickup.
+      ctx.drawImage(bg,993,y+10,10,34,x-12,y+10,24,34);
+      if(!onBoard(key)||!sheet.naturalWidth)continue;
+      ctx.save();
+      ctx.translate(x,y+5);ctx.rotate(angle);
+      ctx.shadowColor='#1b0c09da';ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;ctx.shadowBlur=2;
+      ctx.drawImage(sheet,sx,0,192,384,-20,-16,40,80);
+      ctx.restore();
+    }
+  }
+
+  let gateOpened=-Infinity;
+  function drawGate(now){
+    const t=inventory.cellsUnlocked()?clamp((now-gateOpened)/750,0,1):0;
+    if(t===1)return;
+    ctx.save();
+    ctx.translate(1361,0);
+    ctx.scale(Math.cos(t*Math.PI/2),1);
+    ctx.lineCap='round';
+    function iron(x,y,u,v,width){
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
+      ctx.lineWidth=width;ctx.strokeStyle='#140f14';ctx.stroke();
+      ctx.lineWidth=width-4;ctx.strokeStyle='#524945';ctx.stroke();
+      ctx.save();ctx.translate(-1,-1);
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);
+      ctx.strokeStyle='#a18b71';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+    }
+    for(let i=0;i<=10;i++)iron(i*25,267-4*i,i*25,755+i,i===0||i===10?13:9);
+    for(const [a,b] of [[267,227],[313,277],[487,465],[532,514],[708,715],[755,765]])
+      iron(0,a,250,b,12);
+    if(t<.12){
+      ctx.translate(213,496);
+      ctx.lineWidth=13;ctx.strokeStyle='#21161a';
+      const loop=new Path2D('M-13 0V-21A13 13 0 0 1 13 -21V0');
+      ctx.stroke(loop);ctx.strokeStyle='#ceac7e';ctx.lineWidth=7;ctx.stroke(loop);
+      ctx.beginPath();ctx.roundRect(-26,-6,52,45,6);
+      const brass=ctx.createLinearGradient(-24,0,24,0);
+      brass.addColorStop(0,'#c28228');brass.addColorStop(.4,'#ffe085');brass.addColorStop(1,'#c5822b');
+      ctx.fillStyle=brass;ctx.fill();ctx.strokeStyle='#221418';ctx.lineWidth=4;ctx.stroke();
+      ctx.fillStyle='#24161b';ctx.fill(new Path2D('M-3 15A7 7 0 1 1 3 15L6 29H-6Z'));
+    }
+    ctx.restore();
+  }
+
+  // The second drawer slides towards the viewer. Only the folder survives a room change.
+  const cabinet=(()=>{
+    let open=false,changed=-Infinity;
+    function reset(){open=false;changed=-Infinity;}
+    function hit(x,y){
+      return x>=1136 && x<=1327 && y>=325 && y<=716;
+    }
+    function use(){
       const now=performance.now();
-      if(now-flushedAt>=5000){
-        flushedAt=now;
-        if(soundSlider.valueAsNumber)playClip('flush');
+      if(now-changed<460)return true;
+      player.face=1;
+      if(open&&!inventory.has('tanyaFile')){
+        inventory.add('tanyaFile');
+        courtyardSay('Tanya: Die nehme ich mit. Ist ja meine.');
+      }else{
+        open=!open;
+        changed=now;
+        if(open) courtyardSay(inventory.has('tanyaFile')
+          ? 'Tanya: Meine Akte hab ich schon.' : 'Tanya: Moment mal. Da steht mein Name!');
       }
       return true;
     }
-    if(room==='gummizelle'&&cellVisit.click(x,y))return true;
-    if(room==='zimmer1'&&roommates.click(x,y))return true;
+    function draw(now,bg){
+      const phase=clamp((now-changed)/420,0,1);
+      const amount=(1-Math.cos(Math.PI*(open?phase:1-phase)))/2;
+      if(!amount)return;
+      ctx.save();
+      const dx=-24*amount,dy=60*amount;
+      ctx.lineWidth=3;ctx.strokeStyle='#21171a';ctx.lineJoin='round';
+      function panel(path,color){
+        const shape=new Path2D(path);
+        ctx.fillStyle=color;ctx.fill(shape);ctx.stroke(shape);
+      }
+      panel('M1143 423H1271V508H1143Z','#261c1b');
+      panel(`M1271 423v83l${dx} ${dy}v-83Z`,'#50473d');
+      ctx.save();
+      ctx.beginPath();ctx.rect(1098,423,176,dy+2);ctx.clip();
+      for(let i=0;i<6;i++){
+        ctx.save();ctx.translate(1151+dx*i/6,429+dy*i/6);
+        panel('M0 0h110v26H0Z',i%2?'#b18c60':'#d7bd85');
+        ctx.restore();
+      }
+      ctx.restore();
+      if(!inventory.has('tanyaFile')){
+        ctx.save();ctx.translate(1150+dx*.7,423+dy-58*amount);
+        ctx.scale(1,amount);
+        panel('M0 65V6Q0 0 6 0H44L52 7H110V65Z','#f3be69');
+        ctx.fillStyle='#ffefd2';ctx.fillRect(10,14,90,32);
+        ctx.font='bold 23px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillStyle='#612436';ctx.fillText('Tanya',55,30);
+        ctx.restore();
+      }
+      ctx.drawImage(bg,1143,422,130,86,1143+dx,422+dy,130,86);
+      ctx.restore();
+    }
+    return {hit,use,draw,reset};
+  })();
+
+  const guardRemarks=[
+    {left:918,top:499,right:979,bottom:562,line:'Der Kaffee ist so stark, der hat hier Schlüsselgewalt.'},
+    {left:357,top:302,right:435,bottom:432,line:'„Kontrollgang durchführen.“ Hat jemand im Sitzen abgehakt.'},
+    {left:980,top:516,right:1080,bottom:565,line:'Von gestern. Dann weiß ich ja, was heute passiert ist.'}
+  ];
+  const grilleRemarks=[
+    {left:673,top:533,right:1048,bottom:754,line:'So viele Rippen und nicht mal ein Bauchnabel.'}
+  ];
+  const remarksByRoom={gitter:grilleRemarks,wache:guardRemarks,bad:bathRemarks,badflur:hallRemarks,wachwc:staffRemarks};
+  function flush(){
+    const now=performance.now();
+    if(now-flushedAt>=5000){
+      flushedAt=now;
+      if(soundSlider.valueAsNumber)playClip('flush');
+    }
+  }
+  // Hover and clicks share the same hit tests. Probing never starts an action.
+  function click(x,y,probe=false){
+    if(room==='behandlung'&&ctx.isPointInPath(machineOutline,x,y))
+      return probe || approach(1016,843,toggleMachine,35);
+    if(room==='behandlung'&&ctx.isPointInPath(treatmentChair.outline,x,y)){
+      if(probe)return true;
+      const stand=clamp(player.x,422,766);
+      return approach(stand,843,inspectChair,36);
+    }
+    if(room==='wache'){
+      const key=boardKeys.find(k=>onBoard(k)&&Math.abs(x-k.x)<25&&y>=k.y-14&&y<=k.y+72);
+      if(key)return probe || approach(953,843,()=>takeKey(key),36);
+    }
+    if(room==='wache'&&cabinet.hit(x,y))return probe || approach(1055,843,cabinet.use,45);
+    if(room==='wache'&&deskFan.hit(x,y))return probe || approach(419,843,deskFan.toggle,45);
+    const remarks=remarksByRoom[room];
+    if(remarks){
+      const prop=remarks.find(r=>x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom);
+      if(prop){
+        const center=(prop.left+prop.right)/2;
+        return probe || approach(prop.stand??center,843,()=>{
+          player.face=player.x>center ? -1 : 1;
+          courtyardSay('Tanya: '+prop.line);
+        },105);
+      }
+      if(room==='bad'&&!inventory.has('rubberDuck')&&x>=761&&x<=847&&y>=456&&y<=530)
+        return probe || approach(805,843,takeDuck,105);
+    }
+    if(room==='partybad'){
+      if(!Number.isFinite(poppedAt)&&Math.hypot(x-1122,y-647)<39)
+        return probe || approach(1032,843,popBalloon,40);
+      if(partyRadio.hit(x,y))return probe || approach(1256,843,partyRadio.start,105);
+      const shower=showers.find(([head,top,pipe,handle])=>
+        (Math.abs(x-head)<48&&Math.abs(y-top)<39)||
+        (Math.abs(x-pipe)<31&&y>top-49&&y<handle+32)||
+        (x>=pipe-15&&x<=head+12&&y>=top-67&&y<=top-26));
+      if(shower)return probe || approach(shower[0]+22,843,()=>turnShower(shower),15);
+    }
+    if(room==='telefon'&&x>=605&&x<=800&&y>=275&&y<=798)return probe || approach(704,843,guardTalk,105);
+    if(room==='zelt'&&x>=1090&&x<=1320&&y>=310&&y<=665)return probe || approach(1170,843,audience,105);
+    if(toilets[room]?.targets.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)){
+      return probe || approach(toilets[room].lid[0],843,flush,105);
+    }
+    if(room==='gummizelle'&&cellVisit.click(x,y,probe))return true;
+    if(room==='zimmer1'&&roommates.click(x,y,probe))return true;
     const {doors}=plan[room];
     // Labels take priority where they overlap the painted staircase.
     let d=doors.find(d=>!d.vent&&Math.abs(x-d.cx)<=d.width/2&&Math.abs(y-d.cy)<=34)
@@ -313,11 +644,18 @@ const anstalt=(()=>{
       d=doors.find(d=>d.to==='wachstube');
     }
     if(!d)return false;
+    if(probe)return true;
     if(d.to==='empfang' && y>=846){go(d);return true;}
     return approach(d.foot,crawlPose.active(room)?crawlPose.floor:843,()=>go(d),85);
   }
   let flushedAt=-Infinity;
   function prepareFlush(from){
+    if(from==='wache'){deskFan.reset();cabinet.reset();}
+    if(from==='partybad'){
+      sprayedAt=poppedAt=-Infinity;
+      effects.get('water')?.pause();
+    }
+    if(from==='bad')showerSound?.pause();
     if(toilets[room])getClip('flush');
     if(!toilets[from])return;
     flushedAt=-Infinity;
@@ -348,7 +686,14 @@ const anstalt=(()=>{
     ctx.restore();
   }
   // A transformer and its overtones share the effects volume. Fade out on exit.
-  let motor;
+  const machineOutline=new Path2D('M1051 710V530L1073 491L1085 314L1141 305V180H1192V260H1202V205H1264V274H1280V157H1330V291L1354 309L1344 708L1300 726Z');
+  let motor,machineOn=true;
+  function toggleMachine(){
+    player.face=player.x>1200 ? -1 : 1;
+    machineOn=!machineOn;
+    if(!machineOn)stopMotor();
+    return true;
+  }
   function stopMotor(){
     if(!motor)return;
     const {gain,tones}=motor,t=gain.context.currentTime;
@@ -383,18 +728,52 @@ const anstalt=(()=>{
     const volume=(.012+.019*proximity)*(1+.18*load);
     motor.gain.gain.setTargetAtTime(volume,motor.gain.context.currentTime,.09);
   }
+  const filmFrame=new Path2D('M301 174L400 162L429 315L332 334Z');
+  function drawFilm(){
+    const film=picture('einhorn-mrt.webp');
+    if(!film.complete||!film.naturalWidth)return;
+    ctx.save();
+    ctx.clip(filmFrame);
+    // Fit the tilted wooden frame and keep the unicorn large enough to read.
+    ctx.transform(.99,-.15,.19,1,301,174);
+    ctx.drawImage(film,26,0,200,330,-1,-1,102,163);
+    ctx.globalCompositeOperation='screen';
+    ctx.drawImage(film,26,0,200,330,-1,-1,102,163);
+    ctx.fillStyle='#153038';
+    ctx.fillRect(-1,-1,102,163);
+    ctx.restore();
+  }
   function drawMachine(now){
     const t=now/1000,load=Math.sin(t*2.7+.55*Math.sin(t*1.3));
-    motorSound(load);
+    if(machineOn)motorSound(load);
     ctx.save();
     // Cover the painted needle inside the scale and pivot at the brass hub.
     ctx.lineWidth=2.7;ctx.strokeStyle='#eac288';
     ctx.beginPath();ctx.moveTo(1199,342);ctx.lineTo(1200,369);ctx.stroke();
     ctx.save();ctx.translate(1200,372);
-    ctx.rotate(.34*load+.06*Math.sin(t*8)+.018*Math.sin(t*43));
+    ctx.rotate(machineOn ? .34*load+.06*Math.sin(t*8)+.018*Math.sin(t*43) : -.85);
     ctx.strokeStyle='#321e14';ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(0,1);ctx.lineTo(0,-33);ctx.stroke();ctx.restore();
 
+    if(!machineOn){
+      // The room painting includes a live trace, a glowing tube and three lamps.
+      const glass=ctx.createLinearGradient(1196,406,1256,474);
+      glass.addColorStop(0,'#424b43');glass.addColorStop(.55,'#1c2523');glass.addColorStop(1,'#101415');
+      ctx.fillStyle=glass;
+      ctx.beginPath();ctx.arc(1228,440,34,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#839387';ctx.lineWidth=2;
+      ctx.beginPath();ctx.arc(1228,440,28,3.54,4.35);ctx.stroke();
+      ctx.fillStyle='#24232ae8';
+      ctx.fill(new Path2D('M1206 299V243Q1206 221 1233 221Q1260 221 1260 243V295Z'));
+      ctx.fillStyle='#a5a39988';
+      ctx.fill(new Path2D('M1210 275V244Q1210 230 1226 227Q1215 235 1215 245V267Z'));
+      for(const [x,y] of [[1292,418],[1291,442],[1290,466]]){
+        ctx.fillStyle='#45362d';ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#937960';ctx.fillRect(x-4,y-4,4,2);
+      }
+      ctx.restore();
+      return;
+    }
     ctx.save();ctx.translate(1228,440);
     ctx.beginPath();ctx.arc(0,0,33,0,Math.PI*2);ctx.clip();
     const glass=ctx.createRadialGradient(-4,-6,1,0,0,34);
@@ -419,6 +798,93 @@ const anstalt=(()=>{
     ctx.restore();
   }
   let lastDrip;
+  const duckShape=new Path2D('M777 505 Q775 486 789 498 L798 497 C784 473 816 462 823 482 Q838 480 828 493 L822 496 Q835 510 826 515 L783 513Z');
+  let showerSound,lastSplash;
+  function drawBath(now,bg){
+    const t=now/1000;
+    ctx.save();
+    // Cover the baked-in duck with foam sampled from the same bank.
+    ctx.save();
+    ctx.clip(new Path2D('M772 508 Q764 490 787 488 Q788 464 818 469 Q840 475 837 502 L832 514 Q813 515 805 512 L780 513Z'));
+    ctx.drawImage(bg,674,467,76,49,765,467,76,49);
+    ctx.restore();
+    if(!inventory.has('rubberDuck')){
+      ctx.save();
+      ctx.translate(804+3*Math.sin(t*1.6),495-2+2*Math.cos(t*2.7));
+      ctx.rotate(.065*Math.sin(t*2.7));
+      ctx.translate(-804,-495);
+      ctx.clip(duckShape);
+      ctx.drawImage(bg,772,465,70,53,772,465,70,53);
+      ctx.restore();
+    }
+    // Clear the stationary drops between the shower and the foam.
+    for(const [x,y,w,h] of [[846,257,10,53],[865,265,15,90]])
+      ctx.drawImage(bg,x===865?881:833,y,w,h,x,y,w,h);
+    ctx.lineWidth=1.5;
+    const cycle=now%10800;
+    for(const [start,x,y] of [[0,852,256],[4150,874,263],[6920,863,259]]){
+      const age=cycle-start;
+      if(age<0||age>960)continue;
+      const fall=Math.max(0,(age-380)/405);
+      const size=Math.min(1,age/380);
+      ctx.save();
+      if(fall<1){
+        ctx.translate(x,y+193*fall*fall);
+        ctx.scale(size,size);
+        ctx.fillStyle='#cee6ee';ctx.strokeStyle='#352634';
+        const drop=new Path2D('M0 0 Q-8 19 0 19 Q8 19 0 0Z');
+        ctx.fill(drop);ctx.stroke(drop);
+        ctx.fillStyle='white';ctx.fillRect(-2,10,1.5,5);
+      }else{
+        const id=Math.round(now-age);
+        if(lastSplash!==id && age<880){
+          lastSplash=id;
+          if(!document.hidden && soundSlider.valueAsNumber && !document.querySelector('dialog[open]')){
+            if(!showerSound){
+              const position={level:.075};
+              showerSound=effect('drip-1','sound',position);
+              position.move(position.level,.04);
+              showerSound.preservesPitch=false;
+            }
+            showerSound.playbackRate=x===874 ? .71 : .77;
+            showerSound.currentTime=0;
+            showerSound.play().catch(()=>{});
+          }
+        }
+        const u=(age-785)/175;
+        ctx.globalAlpha=1-u;
+        ctx.fillStyle='#fff4f5';
+        for(const s of [-1,0,1]){
+          ctx.beginPath();ctx.arc(x+s*16*u,y+207-13*Math.sin(u*Math.PI),2.6,0,7);ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+    // Small foam domes swell in waves along the tub edge.
+    for(const [x,y,r] of [[632,507,9],[663,508,12],[699,493,9],[741,458,12],[762,484,8],[842,497,10],[881,478,12],[925,466,14],[968,489,11],[1019,492,9]]){
+      const wave=Math.sin(t*2+x);
+      ctx.beginPath();ctx.arc(x,y-2*wave,r+1.6*wave,Math.PI,2*Math.PI);
+      const foam=ctx.createLinearGradient(x,y-r-2,x,y);
+      foam.addColorStop(0,'#ffe4d9');foam.addColorStop(.55,'#e1bdd2');foam.addColorStop(1,'#cea5c000');
+      ctx.fillStyle=foam;ctx.fill();
+      ctx.strokeStyle='#986f8d';ctx.stroke();
+      ctx.fillStyle='#fff4e8';ctx.beginPath();ctx.arc(x-4,y-r*.56-3*wave,2.4,0,7);ctx.fill();
+    }
+    for(let i=0;i<7;i++){
+      const u=(t/(3.6+i%4*.53)+i*.381)%1;
+      const x=678+(i*83)%344+13*Math.sin(5*u+i);
+      const y=476-135*u-23*Math.sin(i);
+      const r=(5+i%4*2)*Math.min(1,u*7);
+      ctx.globalAlpha=Math.min(1,u*8,(1-u)*7)*.8;
+      ctx.beginPath();ctx.arc(x,y,r,0,7);
+      const sheen=ctx.createLinearGradient(x,y-r,x,y+r);
+      sheen.addColorStop(0,'#ffb8ceac');sheen.addColorStop(.58,'#b4dce31c');sheen.addColorStop(1,'#f8aad5cc');
+      ctx.fillStyle=sheen;ctx.fill();ctx.strokeStyle='#ffe2df';ctx.stroke();
+      ctx.beginPath();ctx.arc(x,y,r*.72,3.55,4.72);ctx.strokeStyle='white';ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawBathroomHall(now){
     ctx.save();
     // The tube, its image in the mirror and the wet floor share one ballast.
@@ -502,8 +968,12 @@ const anstalt=(()=>{
     if(!bg.complete||!bg.naturalWidth||!roomDoors.draw(room,bg,scene.doors)){ctx.clearRect(0,0,1672,941);return;}
     if(room==='gummizelle'&&cellVisit.draw(now,bg,walking))return;
     if(room==='zimmer1')roommates.draw(now,bg,walking);
-    if(room==='behandlung')drawMachine(now);
+    if(room==='behandlung'){drawFilm();drawMachine(now);}
+    if(room==='wache'){deskFan.draw(now);cabinet.draw(now,bg);drawKeys(bg);}
+    if(room==='gitter')drawGate(now);
     if(room==='badflur')drawBathroomHall(now);
+    if(room==='bad')drawBath(now,bg);
+    if(room==='partybad')drawBalloon(ctx,bg,now);
     if(toilets[room])drawFlush(now,bg);
     if(room==='telefon')drawGuard(now);
     if(room==='zelt')drawKing(now);
@@ -527,12 +997,18 @@ const anstalt=(()=>{
       const next=plan[d.to];
       const arrow=next&&scene.level<5&&next.level<5&&scene.level!==next.level?
         (next.level>scene.level?'↑ ':'↓ '):'';
-      sign(d.cx,d.cy,arrow+rooms[d.to].name,d===near,d.width);
+      sign(d.cx,d.cy,arrow+(d.to==='wachwc'?'Personal-WC':rooms[d.to].name),d===near,d.width);
     }
     ctx.restore();
     if(crawlPose.active(room))crawlPose.draw(now,walking);
-    else drawDuo(now,walking?[0,1,0,2][Math.floor(now/115)%4]:0);
+    else if(room==='partybad' && now-sprayedAt<990){
+      const age=now-sprayedAt;
+      const jump=Math.sin(Math.PI*clamp((age-195)/470,0,1));
+      const reach=clamp(Math.min((age-535)/130,(990-age)/145),0,1);
+      drawDuo(now,0,jump,reach);
+      drawSpray(age,bg);
+    }else drawDuo(now,walking?[0,1,0,2][Math.floor(now/115)%4]:0);
     if(room==='partybad')partyRadio.draw(now);
   }
-  return {has,ids,draw,click,use,tour,prepareFlush};
+  return {has,ids,draw,click,use,tour,prepareFlush,drawBalloon};
 })();

@@ -6,7 +6,7 @@ const roommates=(()=>{
     ['Suka','Shibuya Power!'],
     ['Tanya','Und wozu braucht ihr den Wecker?'],
     ['Shy','Damit wir nicht verschlafen.'],
-    ['Telany','Endlich mal Profis.']
+    ['Telany','Ändlich mal Prohfis!']
   ]};
   const suka={x:1020,stand:1190,box:[909,338,1100,788],lines:[
     ['Suka','Myuroshi Glitzerschein!',2100],
@@ -14,11 +14,11 @@ const roommates=(()=>{
     ['Shy','Shing!',950],
     ['Suka','Shing!',850],
     ['Tanya','SHIIING!',1650,'tanya-shing'],
-    ['Telany','Oh nein. Jetzt sind es drei.']
+    ['Telany','Oh neihhn. Jetzt sind’s dreihhh.']
   ]};
   const clock={x:841,stand:746,box:[777,446,908,587],lines:[
     ['Suka','Pssst! Der ist auf heimlich gestellt.'],
-    ['Telany','Hat ihm das jemand gesagt?']
+    ['Telany','Hat ihm das jemahnd gesahgt?']
   ]};
   const targets=[shy,suka,clock];
   let start,alarm,nextAlarm,talk,line,until;
@@ -45,9 +45,9 @@ const roommates=(()=>{
       until=0;
     },45);
   }
-  function click(x,y){
+  function click(x,y,probe=false){
     const target=targets.find(({box:[l,t,r,b]})=>x>=l&&x<=r&&y>=t&&y<=b);
-    return target?interact(target):false;
+    return target ? probe || interact(target) : false;
   }
   function use(){
     const dist=t=>Math.min(Math.abs(player.x-t.x),Math.abs(player.x-t.stand));

@@ -514,6 +514,14 @@ async function createPartyDance(canvas,sheet,room,paintedRoom,routine={}) {
   await Promise.all([sheet.decode(),room.decode()]);
   ctx.scale(canvas.width/960,canvas.height/540);ctx.lineJoin='round';ctx.lineCap='round';
   const bg=stage();
+  function drawStage(){
+    ctx.drawImage(bg,0,0,960,540);
+    if(routine.props){
+      ctx.save();ctx.scale(960/1672,540/941);
+      routine.props(ctx,room,performance.now());
+      ctx.restore();
+    }
+  }
   const finish=routine.finish ?? 182.73-12, silence=finish+2.9;
   const finalPose=pose(finish);
   // Start at the exact floor contact and scale of the final recorded pose.
@@ -572,7 +580,7 @@ async function createPartyDance(canvas,sheet,room,paintedRoom,routine={}) {
   }
   function returnToRadio(seconds,show=false) {
     const {p,scale,travel,progress}=walk(seconds);
-    ctx.drawImage(bg,0,0,960,540);
+    drawStage();
     ctx.save();ctx.globalAlpha=1-ease(seconds/1.3);
     disco(finish+offset+seconds);
     ctx.restore();
@@ -591,7 +599,7 @@ async function createPartyDance(canvas,sheet,room,paintedRoom,routine={}) {
     }
   }
   function draw(t,show=false) {
-    ctx.drawImage(bg,0,0,960,540);
+    drawStage();
     seatedTelany(t);
     disco(t+offset);
     const p=pose(t);

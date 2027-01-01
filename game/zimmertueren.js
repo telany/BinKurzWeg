@@ -13,7 +13,7 @@ const roomDoors=(()=>{
     lager:[[green,20,71,51,59,184,181]],
     werkstatt:[[steel,19,73,60,60,188,188],[steel,352,406,59,59,188,188]],
     wartung:[[steel,8,52,55,61,196,193],[steel,369,407,68,59,190,192]],
-    partybad:[[green,26,68,66,72,178,177]],
+    partybad:[[green,25.5,68.25,65.5,70.75,177,175.25]],
     fernsehen:[[oak,15,56,59,66,188,181]],
     spielrunde:[[green,12,52,45,53,179,174]],
     malzimmer:[[green,26,73,53,59,197,192]],
@@ -22,6 +22,8 @@ const roomDoors=(()=>{
   };
   // Open sightlines: target, crop in the target painting, opening in this scene.
   const views={
+    // The security gate belongs one room further along, at the cells.
+    station:[['gitter',24,65,39,122,297,341.5,68,64,172,174]],
     telefon:[['badflur',171,15,86,219,23,71,66,74,193,192],
              ['waesche',229,5,96,228,356,401,75,64,191,193]],
     fernsehen:[['spielrunde',152,8,105,225,358,403,73,58,172,184]],
@@ -38,8 +40,9 @@ const roomDoors=(()=>{
                 ['ostflur',167,12,105,222,84,127,81,82,191,189]],
     ostflur:[['treppenhaus',147,49,85,185,102,139,96,98,189,190]],
     kellerflur:[['treppenhaus',148,41,95,193,17,54,85,91,188,186]],
-    kammer:[['zellenflur',112,14,106,221,24,71,74,78,183,181]],
+    kammer:[['kammertreppe.webp',0,0,80,160,24,71,74,78,183,181]],
   };
+  const viewSource=([to])=>rooms[to]?.art??to;
   let cachedRoom,layer;
   function paintView(paint,image,[,sx,sy,sw,sh,l,r,tl,tr,bl,br,outline]){
     paint.save();
@@ -65,6 +68,10 @@ const roomDoors=(()=>{
     if(id==='zellenflur'){
       // Frame the single level at the same door height as the adjoining rooms.
       ctx.drawImage(bg,0,135,1672,806,0,0,1672,941);
+      if(inventory.isolationUnlocked()){
+        const cell=picture(rooms.isolation.art);
+        if(cell.naturalWidth)paintView(ctx,cell,[null,234,25,82,204,147,198,79,79,191,191]);
+      }
       return true;
     }
     if(id!=='gedenken'&&id!=='isolation'&&!leaves[id]&&!views[id]){
@@ -74,7 +81,8 @@ const roomDoors=(()=>{
     if(id!==cachedRoom){
       const sheet=picture('zimmertueren.webp');
       const windows=views[id]||[];
-      const scenes=windows.map(([to])=>picture(rooms[to].art));
+      const sources=windows.map(viewSource);
+      const scenes=sources.map(src=>picture(src));
       const cell=id==='isolation'?picture(rooms.gummizelle.art):null;
       const treatment=id==='gedenken'?picture(rooms.behandlung.art):null;
       if(treatment&&!treatment.complete)return false;
@@ -116,7 +124,7 @@ const roomDoors=(()=>{
       }
       scenes.forEach((img,i)=>{
         if(img.naturalWidth)paintView(paint,img,windows[i]);
-        pictures.delete(rooms[windows[i][0]].art);
+        pictures.delete(sources[i]);
       });
       if(id==='badflur'){
         // Replace the frozen drips with neighbouring tiles and undisturbed water.
@@ -133,7 +141,7 @@ const roomDoors=(()=>{
     if(id===cachedRoom)return;
     if(id==='gedenken')picture(rooms.behandlung.art);
     if(leaves[id]||views[id])picture('zimmertueren.webp');
-    for(const [to] of views[id]||[])picture(rooms[to].art);
+    for(const view of views[id]||[])picture(viewSource(view));
   }
   return {draw,prepare,background:id=>cachedRoom===id?layer:null};
 })();

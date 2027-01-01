@@ -19,8 +19,9 @@ const gardenScene=(()=>{
     player.face=-1;
     speech.until=0;
   }
-  function benchClick(x,y){
+  function benchClick(x,y,probe=false){
     if(x<85||x>343||y<261||y>473)return false;
+    if(probe)return true;
     if(!chapters.forestOpen()){
       pointer={x:355,y:514,face:-1,onArrival:warn};
       return true;
@@ -288,8 +289,9 @@ const gardenScene=(()=>{
   }
   const basket={x:1417,y:474,hit:-Infinity,sound:'burst',
     lines:['Fallobst. Jetzt auch seitwärts.', 'Die waren schon reif für den Abschlag!', 'Das gibt Birnenmus.']};
-  function basketClick(x,y){
+  function basketClick(x,y,probe=false){
     if (Number.isFinite(basket.hit) || x<1368 || x>1470 || y<354 || y>458) return false;
+    if(probe)return true;
     const face=player.x>basket.x?-1:1;
     pointer={x:basket.x-65*face,y:basket.y,face,onArrival:punch};
     return true;
