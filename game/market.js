@@ -175,7 +175,7 @@ openMarket();
 document.querySelector('#leave').onclick = () => { location.hash = ''; };
 document.querySelector('#punch').onclick = () => { punch(); canvas.focus(); };
 window.addEventListener('keydown', e => {
-  if (market.hidden || market.inert) return;
+  if (market.hidden || market.inert || anstalt.bathroomBusy()) return;
   if (chapters.ednaRoom(room)) lastAction=performance.now();
   if (hank.active()) return;
   if (inventory.active()) return;
@@ -249,7 +249,7 @@ function canvasPoint(e) {
 }
 function steer(e) { pointer=canvasPoint(e); }
 function refreshHover(){
-  if(!hoveredPoint)return;
+  if(anstalt.bathroomBusy()||!hoveredPoint)return;
   const {x,y}=hoveredPoint;
   const hand=partyRadio.active()
     ? x>=1310 && y>=840
@@ -352,6 +352,7 @@ function targetAction(target,probe=false){
   return false;
 }
 canvas.onpointerdown = e => {
+  if(anstalt.bathroomBusy())return;
   if (chapters.ednaRoom(room)) lastAction=performance.now();
   if (hollow.busy()) return;
   if (room==='obstgarten' && gardenScene.busy()) return;
@@ -423,6 +424,7 @@ const bakeryTargets = [
   {x:1575,y:321,contains:(x,y)=>x>1435 && x<1610 && y>332 && y<425,sound:'baker',lines:['ICH BIN SCHON DURCH!', 'Noch fünf Minuten, hat er gesagt.']},
 ];
 function punch() {
+  if(anstalt.bathroomBusy())return;
   if(room==='wohnzimmer' && livingRoom.busy())return;
   if (chapters.ednaRoom(room)) lastAction=performance.now();
   if (room==='recore') { eden.call(); return; }
@@ -1183,7 +1185,7 @@ function draw(now) {
     return;
   }
   if (room==='wohnzimmer' && livingRoom.busy()){pointer=null;dx=dy=0;}
-  if (hollow.busy()) dx=dy=0;
+  if (hollow.busy()||anstalt.bathroomBusy()) dx=dy=0;
   if (room==='empfang' && (landingStart===null || now-landingStart<500)) dx=dy=0;
   if(crawlPose.active(room))dy=0;
   if (dx || dy) pointer = null;

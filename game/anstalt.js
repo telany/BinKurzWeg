@@ -56,7 +56,7 @@ const anstalt=(()=>{
     isolation:['Isolierzimmer'],
     schluessel:['Schlüsselzimmer'],
     behandlung:['Behandlungsraum','gedenken'],
-    gedenken:['Gedenkzimmer','schacht'],
+    gedenken:['Pathologie','schacht'],
     schacht:['Lüftungsschacht','isolation gummizelle']
   });
   floor(3,{
@@ -126,7 +126,7 @@ const anstalt=(()=>{
     spielrunde:[128],zelt:[179],
     malzimmer:[197],gitter:[175,473,1484],wache:[192,1485],
     wachwc:[204],zellenflur:[146,413,690,1000,1276,1529],isolation:[246,651],
-    schluessel:[190],behandlung:[148,1523],gedenken:[178,1393],
+    schluessel:[190],behandlung:[148,1523],gedenken:[130,1520],
     dachflur:[185,454,1247,1516],personal:[172,438,1245,1519],ueberwachung:[201],
     teekueche:[247],wc:[210],direktor:[153,1510],
     schacht:[265,834,1405],gummizelle:[1454,238],kammer:[180,1498],
@@ -155,7 +155,8 @@ const anstalt=(()=>{
         const y=id==='gummizelle'?420:619;
         Object.assign(door,{cy:y-110,left:x-100,right:x+100,top:y-62,bottom:y+62});
       }
-      if(id==='gedenken'&&door.to==='schacht')Object.assign(door,{left:1327,right:1459,top:661,bottom:790});
+      if(id==='gedenken'&&door.to==='behandlung')Object.assign(door,{left:36,right:220,top:179,bottom:758});
+      if(id==='gedenken'&&door.to==='schacht')Object.assign(door,{left:1390,right:1650,top:536,bottom:745});
       if(id==='schacht')Object.assign(door,{cy:308,left:x-88,right:x+88,top:400,bottom:570});
       if(id==='kamin'&&door.to==='dach')door.top=40;
       if(id==='turmtreppe'&&door.to==='wachstube')door.top=64;
@@ -174,6 +175,8 @@ const anstalt=(()=>{
   }
   rooms.kammer.start=rooms.kammer.entries.zellenflur=[395,843,1];
   rooms.zelt.start=rooms.zelt.entries.telefon=[410,843,1];
+  rooms.gedenken.start=rooms.gedenken.entries.behandlung=[311,843,1];
+  rooms.gedenken.entries.schacht=[1260,843,-1];
   rooms.schacht.start=rooms.schacht.entries.gedenken;
   rooms.gummizelle.start=rooms.gummizelle.entries.schacht=[410,843,1];
   rooms.gummizelle.entries.zellenflur=[1260,843,-1];
@@ -607,6 +610,85 @@ const anstalt=(()=>{
       'So ordentlich gefaltet. Die waren noch nie bei mir.']}
   ];
   const remarksByRoom={behandlung:cartRemarks,gitter:grilleRemarks,wache:guardRemarks,bad:bathRemarks,badflur:hallRemarks,wachwc:staffRemarks};
+﻿  // Keep the walkable position intact while the cutscene moves her back to the seat.
+  let bathroomStart=null,trickleStarted=false;
+  const bathroomBusy=()=>bathroomStart!==null;
+  const mosaic=document.createElement('canvas');
+  mosaic.width=11;mosaic.height=15;
+  function sitDown(){
+    bathroomStart=performance.now();
+    trickleStarted=false;
+    player.face=-1;
+    keys.clear();
+    pointer=null;
+    speech.until=0;
+    clearHover();
+  }
+  function relaxedFace(){
+    // Rebuild the cheek under the far eye before placing the closed lids.
+    ctx.lineJoin=ctx.lineCap='round';
+    ctx.fillStyle='#120e12';
+    ctx.fill(new Path2D('M139 156L154 141L155 201Q137 183 139 156Z'));
+    ctx.fillStyle='#ffdab5';
+    ctx.fill(new Path2D('M150 148L169 132Q200 144 242 128L277 156L269 205L238 254L189 259Q149 219 150 148Z'));
+    ctx.strokeStyle='#120e12';ctx.lineWidth=7;
+    ctx.stroke(new Path2D('M151 150Q145 210 177 254'));
+    ctx.stroke(new Path2D('M170 142Q181 135 193 140 M217 140Q231 132 246 139'));
+    ctx.stroke(new Path2D('M166 170Q179 185 194 171 M218 168Q237 184 257 165'));
+    ctx.stroke(new Path2D('M194 192L180 204Q187 212 201 210 M199 233Q220 244 237 225'));
+    ctx.fillStyle='#ec977e80';
+    ctx.beginPath();ctx.ellipse(250,198,17,8,-.15,0,Math.PI*2);ctx.fill();
+  }
+  function drawBathroomBreak(now){
+    const age=now-bathroomStart;
+    if(age>=4450){
+      bathroomStart=null;
+      lastAction=now;
+      flush();
+      drawDuo(now,0);
+      return;
+    }
+    const ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
+    const edge=Math.min(age,4450-age);
+    const step=ease(edge/520),sit=ease((edge-490)/410);
+    const relief=ease((edge-860)/380);
+    if(!trickleStarted&&age>=920&&age<3500){
+      trickleStarted=true;
+      if(soundSlider.valueAsNumber&&!document.hidden)playClip('trickle');
+    }
+    const x=player.x+(1194-player.x)*step;
+    const floor=player.y+(755-player.y)*step;
+    const scale=(385+.45*(floor-755))/955;
+    const top=floor-995*scale+sit*46+relief*(5+2*Math.sin(age*.006));
+    const sheet=picture('tanya-telany');
+    oval(x-18*sit,floor,83,12,'#20173265',0,false);
+    ctx.save();
+    ctx.translate(x,top);ctx.scale(scale,scale);ctx.translate(-265,0);
+    // Fold the skirt over bent knees, keeping both feet on the floor.
+    if(sit){
+      ctx.fillStyle='#373037';ctx.strokeStyle='#100f15';ctx.lineWidth=8;
+      const skirt=new Path2D('M175 443Q-10 448 -27 516L-76 835Q50 879 153 850L287 581L336 445Z');
+      ctx.fill(skirt);ctx.stroke(skirt);
+    }
+    ctx.drawImage(sheet,0,0,470,540,0,0,470,540);
+    ctx.drawImage(sheet,0,540,470,455,-sit*159,539,470,456-(top+995*scale-floor)/scale);
+    if(relief>0){
+      ctx.globalAlpha=relief;
+      relaxedFace();
+    }
+    ctx.restore();
+    // Reduce the composited scene to color blocks below the chin, then enlarge without filtering.
+    const left=Math.round(x-166),y=Math.round(top+278*scale);
+    const h=Math.round(floor-y+22);
+    const small=mosaic.getContext('2d');
+    small.imageSmoothingQuality='high';
+    small.drawImage(canvas,left,y,286,h,0,0,mosaic.width,mosaic.height);
+    ctx.save();
+    ctx.globalAlpha=ease(edge/230);
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(mosaic,left,y,286,h);
+    ctx.restore();
+  }
   function flush(){
     const now=performance.now();
     if(now-flushedAt>=5000){
@@ -655,6 +737,7 @@ const anstalt=(()=>{
     if(room==='telefon'&&x>=605&&x<=800&&y>=275&&y<=798)return probe || approach(704,843,guardTalk,105);
     if(room==='zelt'&&x>=1090&&x<=1320&&y>=310&&y<=665)return probe || approach(1170,843,audience,105);
     if(toilets[room]?.targets.some(([l,t,r,b])=>x>=l&&x<=r&&y>=t&&y<=b)){
+      if(room==='bad'&&y>=557)return probe || approach(1135,843,sitDown,15);
       return probe || approach(toilets[room].lid[0],843,flush,105);
     }
     if(room==='gummizelle'&&cellVisit.click(x,y,probe))return true;
@@ -679,7 +762,12 @@ const anstalt=(()=>{
       sprayedAt=poppedAt=-Infinity;
       effects.get('water')?.pause();
     }
-    if(from==='bad')showerSound?.pause();
+    if(from==='bad'){
+      bathroomStart=null;
+      effects.get('trickle')?.pause();
+      showerSound?.pause();
+    }
+    if(room==='bad')getClip('trickle');
     if(toilets[room])getClip('flush');
     if(!toilets[from])return;
     flushedAt=-Infinity;
@@ -760,11 +848,7 @@ const anstalt=(()=>{
     ctx.clip(filmFrame);
     // Fit the tilted wooden frame and keep the unicorn large enough to read.
     ctx.transform(.99,-.15,.19,1,301,174);
-    ctx.drawImage(film,26,0,200,330,-1,-1,102,163);
-    ctx.globalCompositeOperation='screen';
-    ctx.drawImage(film,26,0,200,330,-1,-1,102,163);
-    ctx.fillStyle='#153038';
-    ctx.fillRect(-1,-1,102,163);
+    ctx.drawImage(film,-1,-1,102,163);
     ctx.restore();
   }
   function drawMachine(now){
@@ -861,7 +945,7 @@ const anstalt=(()=>{
         ctx.fillStyle='white';ctx.fillRect(-2,10,1.5,5);
       }else{
         const id=Math.round(now-age);
-        if(lastSplash!==id && age<880){
+        if(!bathroomBusy() && lastSplash!==id && age<880){
           lastSplash=id;
           if(!document.hidden && soundSlider.valueAsNumber && !document.querySelector('dialog[open]')){
             if(!showerSound){
@@ -1024,7 +1108,8 @@ const anstalt=(()=>{
       sign(d.cx,d.cy,arrow+(d.to==='wachwc'?'Personal-WC':rooms[d.to].name),d===near,d.width);
     }
     ctx.restore();
-    if(crawlPose.active(room))crawlPose.draw(now,walking);
+    if(bathroomBusy())drawBathroomBreak(now);
+    else if(crawlPose.active(room))crawlPose.draw(now,walking);
     else if(room==='partybad' && now-sprayedAt<990){
       const age=now-sprayedAt;
       const jump=Math.sin(Math.PI*clamp((age-195)/470,0,1));
@@ -1034,5 +1119,5 @@ const anstalt=(()=>{
     }else drawDuo(now,walking?[0,1,0,2][Math.floor(now/115)%4]:0);
     if(room==='partybad')partyRadio.draw(now);
   }
-  return {has,ids,draw,click,use,tour,prepareFlush,drawBalloon};
+  return {has,ids,draw,click,use,tour,bathroomBusy,prepareFlush,drawBalloon};
 })();

@@ -17,7 +17,6 @@ const roomDoors=(()=>{
     fernsehen:[[oak,15,56,59,66,188,181]],
     spielrunde:[[green,12,52,45,53,179,174]],
     malzimmer:[[green,26,73,53,59,197,192]],
-    wache:[[steel,346,395,52,40,179,190]],
     personal:[[green,360,400,100,95,194,194]],
   };
   // Open sightlines: target, crop in the target painting, opening in this scene.
@@ -70,11 +69,11 @@ const roomDoors=(()=>{
       ctx.drawImage(bg,0,135,1672,806,0,0,1672,941);
       if(inventory.isolationUnlocked()){
         const cell=picture(rooms.isolation.art);
-        if(cell.naturalWidth)paintView(ctx,cell,[null,234,25,82,204,147,198,79,79,191,191]);
+        if(cell.naturalWidth)paintView(ctx,cell,[null,234,25,82,204,147,198,69.5,69.5,191,191]);
       }
       return true;
     }
-    if(id!=='gedenken'&&id!=='isolation'&&!leaves[id]&&!views[id]){
+    if(id!=='wache'&&id!=='isolation'&&!leaves[id]&&!views[id]){
       ctx.drawImage(bg,0,0,1672,941);
       return true;
     }
@@ -84,31 +83,22 @@ const roomDoors=(()=>{
       const sources=windows.map(viewSource);
       const scenes=sources.map(src=>picture(src));
       const cell=id==='isolation'?picture(rooms.gummizelle.art):null;
-      const treatment=id==='gedenken'?picture(rooms.behandlung.art):null;
-      if(treatment&&!treatment.complete)return false;
+      const wcDoor=id==='wache'?picture(rooms.wachwc.art):null;
+      if(wcDoor&&!wcDoor.complete)return false;
       if(cell&&!cell.complete)return false;
       if(!sheet.complete||scenes.some(img=>!img.complete))return false;
       layer??=document.createElement('canvas');
       layer.width=1672;layer.height=941;
       const paint=layer.getContext('2d');
       paint.drawImage(bg,0,0,1672,941);
-      if(treatment?.naturalWidth){
-        // Reverse the treatment room's right door and follow both lintels.
-        const panel=document.createElement('canvas');
-        panel.width=156;panel.height=555;
-        const door=panel.getContext('2d');
-        for(let y=0;y<555;y++){
-          const shift=19*y/555;
-          door.drawImage(treatment,1427+shift,198+y,175,1,0,y,156,1);
+      if(wcDoor?.naturalWidth){
+        // Reverse the WC door leaf, fitting both sloping lintels and thresholds.
+        for(let x=0;x<192;x++){
+          const u=x/191,top=Math.round(201-32*u),bottom=Math.round(719+38*u);
+          const sourceTop=249-19*u;
+          paint.drawImage(wcDoor,298-195*u,sourceTop,1,784+10*u-sourceTop,
+            1397+x,top,1,bottom-top);
         }
-        for(let x=0;x<156;x++){
-          const u=x/156,top=Math.round(299+27*u);
-          paint.drawImage(panel,155-x,4+45*u,1,542-64*u,101+x,top,1,789-top);
-        }
-      }
-      if(cell?.naturalWidth){
-        const x=exits.find(d=>d.to==='schacht').foot;
-        paint.drawImage(cell,164,376,146,90,x-82,569,164,101);
       }
       const width=sheet.naturalWidth/4;
       const doors=width?leaves[id]||[]:[];
@@ -139,7 +129,7 @@ const roomDoors=(()=>{
   }
   function prepare(id){
     if(id===cachedRoom)return;
-    if(id==='gedenken')picture(rooms.behandlung.art);
+    if(id==='wache')picture(rooms.wachwc.art);
     if(leaves[id]||views[id])picture('zimmertueren.webp');
     for(const view of views[id]||[])picture(viewSource(view));
   }

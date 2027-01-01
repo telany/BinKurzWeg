@@ -20,7 +20,17 @@ const roommates=(()=>{
     ['Suka','Pssst! Der ist auf heimlich gestellt.'],
     ['Telany','Hat ihm das jemahnd gesahgt?']
   ]};
-  const targets=[shy,suka,clock];
+  const spider={x:1140,stand:1260,box:[1116,185,1164,242],lines:[
+    ['Tanya','Guck mal, Glubschi! Ein Freund von dir!',3200]
+  ]};
+  const ceilingPlane={x:1048,stand:916,box:[983,272,1114,333],lines:[
+    ['Tanya','Der erste Fluchtversuch ging wohl ins Netz.',3200]
+  ]};
+  const bedPlane={x:1289,stand:1440,box:[1248,596,1333,638],lines:[
+    ['Tanya','Den nehm ich mit. Für den Rückflug.',3000]
+  ]};
+  const targets=[shy,suka,clock,spider,ceilingPlane,bedPlane];
+  const available=target=>target!==bedPlane||!inventory.has('paperPlane');
   let start,alarm,nextAlarm,talk,line,until;
   function enter(){
     start=performance.now();
@@ -37,21 +47,26 @@ const roommates=(()=>{
   }
   function interact(target){
     return approach(target.stand,850,()=>{
+      if(!available(target))return;
+      if(target===bedPlane)inventory.add('paperPlane');
       player.face=player.x>target.x?-1:1;
       const now=performance.now();
       if(target===clock&&target!==talk) ring(now);
-      line=talk===target?line+1:0;
+      line=talk===target&&target.lines.length>1?line+1:0;
       talk=target;
       until=0;
     },45);
   }
   function click(x,y,probe=false){
-    const target=targets.find(({box:[l,t,r,b]})=>x>=l&&x<=r&&y>=t&&y<=b);
+    const target=targets.find(t=>{
+      const [l,top,r,b]=t.box;
+      return x>=l&&x<=r&&y>=top&&y<=b&&available(t);
+    });
     return target ? probe || interact(target) : false;
   }
   function use(){
     const dist=t=>Math.min(Math.abs(player.x-t.x),Math.abs(player.x-t.stand));
-    const target=targets.reduce((a,b)=>dist(a)<dist(b)?a:b);
+    const target=targets.filter(available).reduce((a,b)=>dist(a)<dist(b)?a:b);
     return dist(target)<145&&interact(target);
   }
   function dialogue(now,walking){
@@ -69,7 +84,7 @@ const roommates=(()=>{
       const [name,text,duration=2350,recording]=talk.lines[line];
       until=now+duration;
       const x=name==='Shy'?shy.x:name==='Suka'?suka.x:player.x;
-      speech={text:name+': '+text,x,y:260,until,recording};
+      speech={text:name+': '+text,x,y:talk===spider||talk===ceilingPlane?129:260,until,recording};
       if(recording&&voiceSlider.valueAsNumber)activeReaction=playClip(recording,1,'voice');
     }
     return talk.lines[line][0];
@@ -107,7 +122,20 @@ const roommates=(()=>{
     paint('M-20 1 L42 0 L-31 '+fold+'Z','#ffebc9');
     ctx.restore();
   }
+  // The stationary plane is painted into the blanket in front of the lower book.
+  const blanketPatch=new Path2D('M1250 631Q1262 620 1276 598L1330 613L1330 624Q1290 633 1268 637Z');
+  function uncoverBed(bg){
+    ctx.save();
+    ctx.clip(blanketPatch);
+    ctx.drawImage(bg,1295,630,18,14,1249,597,84,41);
+    paint('M1248 628Q1265 620 1298 617Q1280 619 1248 628Z','#726f59',null);
+    paint('M1267 637Q1292 623 1328 620Q1289 622 1267 637Z','#65624d',null);
+    paint('M1293 599L1339 605L1338 620L1293 613Z','#aa8364','#1d1215',2);
+    paint('M1293 604L1325 610M1305 609L1333 614','transparent','#72523d',1);
+    ctx.restore();
+  }
   function draw(now,bg,walking){
+    if(inventory.has('paperPlane'))uncoverBed(bg);
     const speaker=dialogue(now,walking);
     if(!talk&&now>=nextAlarm)ring(now);
     const age=now-alarm;
