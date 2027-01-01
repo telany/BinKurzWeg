@@ -189,6 +189,8 @@ const anstalt=(()=>{
       courtyardSay('Tanya: Von außen zu. Wir müssen erst vorne durchs Fenster.');
       return;
     }
+    // Only the descent can go astray. Climbing back to the roof is reliable.
+    if(room==='kamin' && to==='heizung' && Math.random()<1/3)to='wohnzimmer';
     location.hash=to;
   }
   function nearest(){

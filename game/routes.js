@@ -45,7 +45,7 @@ const rooms = {
     ],
   },
   wohnzimmer: {
-    name:'Wohnzimmer', art:'stube', start:[168,680,1], entries:{},
+    name:'Wohnzimmer', art:'stube', start:[168,680,1], entries:{kamin:[942,691,-1]},
     exits:[{x:129,y:409,arrow:'←',to:'gasse',reached:(x,y)=>x<200 && y<609}],
   },
   einbruch: {
@@ -178,8 +178,11 @@ function prepareRoom(from) {
     dream.enter();
   }
   if (forest) help.textContent='H · Mit Hank reden';
+  if(room==='kamin'){
+    for(const art of ['stube','teetisch','lesesessel','moebel'])picture(art);
+  }
   if(room==='gasse'){picture('stube');streetCrew.prepare();}
-  if(room==='wohnzimmer'){sootAt=-Infinity;livingRoom.prepare();}
+  if(room==='wohnzimmer'){sootAt=-Infinity;livingRoom.prepare(from);}
   if(room==='gasse'||room==='wohnzimmer')help.insertAdjacentHTML('beforeend',' · <kbd>E</kbd> an der Haustür');
   if(room==='lieferhof')snackVan.reset();
   roadTrip.prepare();
@@ -1892,8 +1895,11 @@ function drawRoom(now,walking) {
       ctx.restore();
     }
     if (room==='wohnzimmer') livingRoom.background(now);
-    oval(x,y,46,9,'#55253b44',0,false);
-    drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
+    if(room==='wohnzimmer' && livingRoom.busy())livingRoom.tumble(now);
+    else {
+      oval(x,y,46,9,'#55253b44',0,false);
+      drawCartoonTanya(now,now<punchUntil?3:pose,x,y,100+(y-480)*0.08,face);
+    }
     if (room==='gasse') streetCrew.draw(now,true);
     if (room==='wohnzimmer') livingRoom.foreground(now);
     if (room==='gasse' || room==='kruste' || room==='rathaus' || room==='wurst' || room==='wohnzimmer') drawHitFeedback(now);

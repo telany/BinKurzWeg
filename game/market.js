@@ -284,6 +284,7 @@ canvas.onpointerdown = e => {
       return;
     }
   }
+  if (room==='wohnzimmer' && livingRoom.busy())return;
   if (room==='eingang' && brickFlight) return;
   if (room!=='einbruch' && pickDandelion(target.x,target.y)) return;
   if (room==='markt') {
@@ -383,6 +384,7 @@ const bakeryTargets = [
   {x:1575,y:321,contains:(x,y)=>x>1435 && x<1610 && y>332 && y<425,sound:'baker',lines:['ICH BIN SCHON DURCH!', 'Noch fünf Minuten, hat er gesagt.']},
 ];
 function punch() {
+  if(room==='wohnzimmer' && livingRoom.busy())return;
   if (chapters.ednaRoom(room)) lastAction=performance.now();
   if (room==='recore') { eden.call(); return; }
   if (hollow.busy()) return;
@@ -1140,6 +1142,7 @@ function draw(now) {
     frame=requestAnimationFrame(draw);
     return;
   }
+  if (room==='wohnzimmer' && livingRoom.busy()){pointer=null;dx=dy=0;}
   if (hollow.busy()) dx=dy=0;
   if (room==='empfang' && (landingStart===null || now-landingStart<500)) dx=dy=0;
   if(crawlPose.active(room))dy=0;

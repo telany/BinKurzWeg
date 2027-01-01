@@ -258,6 +258,7 @@ const chapters=(()=>{
     else if(!e.repeat&&['Enter','Space'].includes(e.code))finish(true);
   },true);
   function needsIntro(from,to){
+    if(from==='kamin' && to==='wohnzimmer')return false;
     if(to==='hafen')return false;
     if(from==='box' && to==='lieferhof')return false;
     return find(from)!==find(to);
